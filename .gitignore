@@ -1,0 +1,36 @@
+# Gradle / Android
+.gradle/
+build/
+*/build/
+local.properties
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+*.ap_
+*.dex
+output-metadata.json
+
+# 签名与密钥（永不提交）
+keystore.properties
+*.jks
+*.keystore
+signing.properties
+.env
+.env.*
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.DS_Store
+
+# 本机 agent 产物
+.omo/
+.code-review-graph/
+.codegraph/
+
+# 调试临时文件
+*.log
+/screenshots-local/

@@ -1,0 +1,640 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flip 2 外屏状态区</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@300;400;600&display=swap">
+<style>
+:root{
+  --bg:#eef1f4; --surface:#ffffff; --ink:#14181d; --muted:#5b6673; --line:#d5dbe2;
+  --accent:#1d64d8; --good:#1f8f4e; --warn:#b06d00; --chip:#e4eaf1;
+  --sans:"IBM Plex Sans","PingFang SC","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0e1115; --surface:#161b21; --ink:#e8edf2; --muted:#93a0ad; --line:#2a323b;
+    --accent:#6ea8fe; --good:#4cc38a; --warn:#e0a33a; --chip:#1f262e; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0e1115; --surface:#161b21; --ink:#e8edf2; --muted:#93a0ad; --line:#2a323b;
+  --accent:#6ea8fe; --good:#4cc38a; --warn:#e0a33a; --chip:#1f262e; color-scheme:dark;
+}
+body{background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.6}
+.wrap{max-width:1180px;margin:0 auto;padding-inline:20px;padding-block:32px 64px;display:flex;flex-direction:column;gap:40px}
+h1{font-size:28px;font-weight:600;margin:0;text-wrap:balance;letter-spacing:-.01em}
+h2{font-size:20px;font-weight:600;margin:0 0 4px;text-wrap:balance}
+h3{font-size:17px;font-weight:600;margin:0;text-wrap:balance}
+p{margin:0;max-width:68ch}
+.eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.lede{color:var(--muted);margin-top:8px}
+.mono{font-family:var(--mono);font-size:.92em}
+header{display:flex;flex-direction:column;gap:6px}
+.toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px}
+.toggle{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--muted);cursor:pointer;user-select:none}
+.toggle input{accent-color:var(--accent);width:16px;height:16px}
+.toggle input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.diag{display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:32px;align-items:start}
+.facts{display:flex;flex-direction:column;gap:14px}
+.fact{display:grid;grid-template-columns:120px 1fr;gap:12px;padding-block:10px;border-top:1px solid var(--line)}
+.fact b{font-family:var(--mono);font-weight:500;font-size:14px}
+.fact span{color:var(--muted)}
+.fact em{font-style:normal;color:var(--warn);font-weight:600}
+
+.options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.opt{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:14px}
+.opt.rec{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.opt-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.tag{font-family:var(--mono);font-size:12px;padding:2px 8px;border-radius:999px;background:var(--chip);color:var(--muted);white-space:nowrap}
+.opt.rec .tag{background:var(--accent);color:var(--surface)}
+.opt ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
+.opt li{color:var(--muted)}
+.opt li b{color:var(--ink);font-weight:600}
+.dev{width:100%;height:auto;display:block}
+.guides{display:none}
+body.show-guides .guides{display:inline}
+
+table{border-collapse:collapse;width:100%;min-width:640px;font-size:14px}
+.tbl{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:14px}
+th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--muted);font-size:13px}
+tr:last-child td{border-bottom:none}
+.ok{color:var(--good);font-weight:600}.mid{color:var(--warn);font-weight:600}
+
+.impl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.impl div{display:flex;flex-direction:column;gap:8px}
+.impl code{font-family:var(--mono);font-size:12.5px;background:var(--chip);padding:1px 5px;border-radius:4px}
+.impl p{color:var(--muted);font-size:14px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.seg button,.chips button,.ghost,.primary{font:inherit;font-size:14px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--muted);padding:7px 14px;cursor:pointer}
+.seg button[aria-selected="true"],.chips button.on{background:var(--ink);border-color:var(--ink);color:var(--surface)}
+.seg button:focus-visible,.chips button:focus-visible,.ghost:focus-visible,.primary:focus-visible,.row:focus-visible,.pal button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.pv{display:flex;flex-direction:column;gap:8px}
+.pv-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.pv-row>span{font-size:13px;color:var(--muted);width:32px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips button{padding:4px 12px;font-size:13px}
+.chips.wide{display:grid;grid-template-columns:1fr 1fr}
+.chips.wide button{padding:8px}
+.tab{display:flex;flex-direction:column;gap:14px}
+[hidden]{display:none!important}
+.cmp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.cmp figure{margin:0;display:flex;flex-direction:column;gap:8px}
+.cmp figcaption{font-size:13px;color:var(--muted);text-align:center}
+.pillcmp{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:20px;align-items:end}
+.pillcmp figure{margin:0;display:flex;flex-direction:column;gap:8px}
+.pillcmp figcaption{font-size:13px;color:var(--muted);text-align:center}
+@media (max-width:900px){.pillcmp{grid-template-columns:1fr}}
+.figs{display:flex;flex-direction:column;gap:10px}
+.figs .zoom{max-width:400px;align-self:center;width:100%}
+.figs .cap{font-size:13px;color:var(--muted);text-align:center}
+.lensbox{border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px}
+.lensbox h4{margin:0;font-size:14px}
+.seg3{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
+.seg3.n3{grid-template-columns:repeat(3,1fr)}
+.gaprow{display:flex;flex-direction:column;gap:6px;padding-top:8px;border-top:1px solid var(--line)}
+.swrow{display:flex;gap:6px;flex-wrap:wrap}
+.swb{display:inline-flex;align-items:center;gap:6px;font:inherit;font-size:12px;color:var(--muted);border:1px solid var(--line);background:transparent;border-radius:999px;padding:3px 10px 3px 4px;cursor:pointer}
+.swb:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.lensbox label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
+.lensbox label b{color:var(--ink)}
+.seg3 button{font:inherit;font-size:13px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--muted);padding:5px 6px;cursor:pointer}
+.seg3 button.on{background:var(--ink);border-color:var(--ink);color:var(--surface)}
+.seg3 button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.ghost{align-self:flex-start;border-radius:10px;font-size:13px}
+.primary{background:var(--accent);border-color:var(--accent);color:#fff;border-radius:10px}
+.rows{display:flex;flex-direction:column}
+.rows h4{margin:10px 0 4px;font-size:13px;font-weight:600;color:var(--accent)}
+.row{display:flex;align-items:center;gap:12px;padding:10px 4px;border:none;border-top:1px solid var(--line);background:none;font:inherit;color:var(--ink);text-align:left;cursor:pointer;width:100%}
+.row .t{flex:1;display:flex;flex-direction:column}
+.row .t small{color:var(--muted);font-size:12px}
+.sw{width:18px;height:18px;border-radius:50%;display:inline-block;border:1px solid var(--line);flex:none}
+.sw.big{width:28px;height:28px}
+.sws{display:flex;gap:4px}
+.dlg-back{position:fixed;inset:0;background:rgba(10,12,16,.45);display:flex;align-items:center;justify-content:center;padding:16px;z-index:10}
+.dlg-back[hidden]{display:none!important}
+.dlg{background:var(--surface);border-radius:22px;padding:22px;max-width:380px;width:100%;display:flex;flex-direction:column;gap:12px;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+.dlg h3{text-align:center}
+.dlg-sum{color:var(--muted);font-size:13px;text-align:center}
+.pal{display:grid;grid-template-columns:repeat(10,1fr);gap:5px}
+.pal button{aspect-ratio:1;border-radius:50%;border:none;cursor:pointer;padding:0;max-width:100%}
+.pal button.on{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--ink)}
+.dlg-cur{display:flex;align-items:center;gap:10px}
+.dlg-act{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.cfg{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:14px}
+.cfg select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.cfg-map{max-width:220px}
+.cfg-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px}
+.cfg-grid label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
+.cfg-grid label b{color:var(--ink);font-weight:600}
+.cfg select{font:inherit;font-size:14px;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
+.cfg .hint{font-size:13px;color:var(--muted)}
+.full{display:grid;grid-template-columns:minmax(0,520px) minmax(0,1fr);gap:32px;align-items:start}
+.zones{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:32px;align-items:start}
+.scenes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.scene{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.scene h3{font-size:15px}
+.scene p{font-size:13px;color:var(--muted);line-height:1.5}
+.scene .src{font-family:var(--mono);font-size:11.5px;color:var(--muted);border-top:1px solid var(--line);padding-top:6px}
+.prio{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:20px}
+.prio ol,.prio ul{margin:6px 0 0;padding-left:20px;display:flex;flex-direction:column;gap:3px;color:var(--muted);font-size:14px}
+.prio b{color:var(--ink);font-weight:600}
+.next{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:10px;padding:16px 18px}
+@media (max-width:900px){
+  .diag{grid-template-columns:1fr}
+  .options,.impl,.prio,.zones,.full{grid-template-columns:1fr}
+  .scenes{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .zones svg{max-width:340px}
+  .diag svg{max-width:380px}
+}
+</style>
+
+<div class="wrap">
+  <header>
+    <span class="eyebrow">MIX Flip 2 · bixi · 外屏 1208 × 1392 px @ 520 dpi · 定稿：药丸环绕</span>
+    <h1>外屏右列：原生卡片 + 药丸环</h1>
+    <p class="lede">两颗镜头按实测尺寸画（圆心 (1016, 826) / (1018, 1196)，金属圈半径约 165）。摄像头上方是系统原生卡片（内容由系统决定，模组只调高度）。<b>字只放在左边三处</b>：<b>左上</b>、<b>左下</b>沿药丸弧排在两颗镜头的左上角和左下角，线在字处断开，分别越过顶部、绕过底部到右中；<b>左中</b>竖排在两镜头之间，对应尖对尖的两个竖条三角（亮几根表示数值）。右边不放字。默认：左上 09:41（今日已过）、左中 82%（电量，两侧三角对称）、左下 8432（步数目标）。</p>
+  </header>
+
+  <section class="full">
+    <div class="figs">
+      <div id="m-full"></div>
+      <div class="zoom" id="m-zoom"></div>
+      <p class="cap">镜头区放大</p>
+    </div>
+    <div class="cfg">
+
+      <div class="pv">
+        <div class="pv-row"><span>壁纸</span><div class="chips" data-pv="bg"><button type="button" data-v="dark">深色</button><button type="button" data-v="light">浅色</button></div></div>
+        <div class="pv-row"><span>卡片</span><div class="chips" data-pv="card"><button type="button" data-v="island">超级岛通知</button><button type="button" data-v="widget">小组件</button><button type="button" data-v="apps">常用应用</button></div></div>
+        <div class="pv-row"><span>电量</span><div class="chips" data-pv="batt"><button type="button" data-v="normal">正常</button><button type="button" data-v="low">低电量</button><button type="button" data-v="charging">充电</button><button type="button" data-v="critical">危险</button></div></div>
+      </div>
+      <div id="tab-content" class="tab">
+        <div id="cfg-grid" class="tab"></div>
+        <button type="button" class="ghost" id="cfg-reset">全部恢复默认</button>
+      </div>
+      <p class="hint">“壁纸”“卡片”“电量”只是预览切换：卡片里显示什么由系统决定，模组不改。颜色在每个缺口旁边单独改，分深色、浅色壁纸两套，照 HyperDuo 的做法：点色块 → 选背景 → 从调色板挑。选择只保存在你这个浏览器里。</p>
+    </div>
+  </section>
+
+  <section>
+    <span class="eyebrow">卡片与屏幕圆角</span>
+    <h2>同一高度开始转弯</h2>
+    <p class="lede">屏幕右边的直线在 y=130 结束、开始转弯（r130）。卡片圆角实测约 65 px（20 dp），卡片顶边放在 130 − 65 = 65，两条弧同一高度起弯，往下右边距一直是 27 px。卡片上方 0–65 留空，不放内容。</p>
+    <div style="margin-top:14px;max-width:560px">
+      <figure style="margin:0"><div id="m-top-a"></div><figcaption style="font-size:13px;color:var(--muted);text-align:center;margin-top:8px">蓝虚线 = 屏幕右上圆弧（r130），黄虚线 = 卡片圆角（r65），两条弧都在 y=130 开始转弯</figcaption></figure>
+    </div>
+  </section>
+
+  <section>
+    <span class="eyebrow">规格</span>
+    <h2>尺寸与规则</h2>
+    <div class="prio" style="margin-top:10px">
+      <div><h3>顶部条与卡片</h3><ul>
+        <li><b>模组只调卡片高度，不改圆角、不改内容</b>（超级岛 / 小组件 / 常用应用由系统决定）。</li>
+        <li>卡片 x 825–1181（宽 356，右边距 27）、顶边 y=65，圆角实测 65 → 与屏幕圆角同在 y=130 起弯；高两选一：方形 356、填满 545（默认，底边 y 610）；原生 602 放不下（上镜头金属圈顶在 y 661）。</li>
+        <li>实测（2026-11-25，原模块方形模式开启）：卡片窗口 <span class="mono">WatchOverlayGroupView</span> 347 × 347，位于 x 835–1182、y 297–644；圆角拟合约 66 px。</li>
+        <li>顶部条 y 0–65：默认通知图标——40 px 圆角图标从 x=859 起排，间距 12，最多 5 个（超出第 5 个显示 +N），角标为未读条数；右端 x=1135 隐私点（摄像头绿 / 麦克风橙）。也可选留空或文字。图标与条数来自 SystemUI 通知列表，只显示不拦截点击，下拉手势照常。</li>
+      </ul></div>
+      <div><h3>药丸线</h3><ul>
+        <li>镜头实测：上 (1016, 826)、下 (1018, ≈1196)，金属圈半径约 165；两镜头间缝约 40 px。</li>
+        <li>药丸半径 177（离金属圈约 12 px）：左右直边 x 840 / 1194，上沿 y 649，下沿 y 1373；线宽 7。</li>
+        <li>两条长线在右中（y 1011）会合，留 16 px 断口：上方长线从“左上”的字出发顺时针，下方长线从“左下”的字出发逆时针，都从字往外长。</li>
+      </ul></div>
+      <div><h3>三处文字 + 两个三角</h3><ul>
+        <li>左上、左下：沿弧排在上镜头左上 45°、下镜头左下 45° 的位置，字中心半径 187（药丸线外 10 px），字里侧离镜头金属圈约 8 px；线在字处断开，左上的线顺时针越过顶部到右中，左下的线逆时针绕过底部到右中。</li>
+        <li>左中：竖排在左直边 y 1011（字宽约 29 px，在 x 810 与三角竖条之间），对应两镜头之间的两个竖条三角；右三角默认对称跟随。</li>
+        <li>三处字同大：档位 × 1.3（默认 40 px ≈ 2.2 mm）。两个三角每边 10 根竖条（间距 15.1 px，最外一根离左中的字约 13 px），亮几根表示数值，默认从外往里亮；电量 ≤20% 橙、≤10% 红。</li>
+      </ul></div>
+      <div><h3>字号</h3><ul>
+        <li>基准：Apple Watch 45 mm 角落文字 12 pt（HIG），326 ppi @2x → 24 px ≈ 1.87 mm。</li>
+        <li>本机 459.5 ppi：等同 34 px、<b>小一号 31 px（默认，1.71 mm）</b>、小两号 28 px。时间额外放大 8%。</li>
+        <li>两镜头左右两侧与两镜头之间不放内容，保持留白。</li>
+      </ul></div>
+    </div>
+  </section>
+
+  <section>
+    <span class="eyebrow">内容目录</span>
+    <h2>每项内容和它的线</h2>
+    <p class="lede">规则只有一条：<b>每个字顺时针后面那一整段线归它</b>，一个缺口只表示一个量，线从文字往外长。同一类量用同一种画法：所有“还剩多久”（闹钟、日程、剩余续航）都是按小时倒计时，越近越往文字收；“完成了多少”（步数、播放、屏幕使用）是进度；有范围的（温度、AQI、日照）是色阶 + 白点；本身没有进度含义的（网速、勿扰）只画淡线。</p>
+    <div class="tbl" style="margin-top:12px">
+      <table>
+        <thead><tr><th>缺口内容</th><th>它的线表示</th><th>线型</th><th>特殊情况</th></tr></thead>
+        <tbody id="cat-rows"></tbody>
+      </table>
+    </div>
+    <p class="lede" style="margin-top:10px">数据来源：时间 / 日期 / 闹钟为系统 API；电量与续航预测为 BatteryManager + SystemUI 内部接口（续航预测待验证）；信号、Wi‑Fi 原模块已有；天气 / AQI 依赖小米天气（接口未公开，待验证）；步数依赖计步传感器；日程需日历权限；音乐为 MediaSessionManager；屏幕使用为 UsageStatsManager；耳机电量为蓝牙设备电量。</p>
+  </section>
+
+  <div class="next">
+    <span class="eyebrow">下一步 · 约 2 分钟</span>
+    <p style="margin-top:6px">① 外屏换<b>纯白壁纸</b>，看镜头金属圈外侧 15 px 内有没有白光：有，药丸线才画得出来。② 电脑上跑 <span class="mono">adb shell dumpsys sensorservice | grep -i step</span>，确认能做步数。两项都通过就可以 fork 原模块开始写代码。</p>
+  </div>
+</div>
+
+<div class="dlg-back" id="dlg" hidden>
+  <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlg-title">
+    <h3 id="dlg-title"></h3>
+    <p class="dlg-sum" id="dlg-sum"></p>
+    <div class="chips wide" id="dlg-bg"><button type="button" data-v="dark">深色背景</button><button type="button" data-v="light">浅色背景</button></div>
+    <div class="pal" id="dlg-pal"></div>
+    <div class="dlg-cur"><span class="sw big" id="dlg-sw"></span><span class="mono" id="dlg-hex"></span></div>
+    <div class="dlg-act"><button type="button" class="ghost" id="dlg-cancel">取消</button><button type="button" class="primary" id="dlg-ok">完成</button></div>
+  </div>
+</div>
+
+<script>
+(function(){
+  // ---- 几何（外屏物理像素，竖屏，原点左上）----
+  // 镜头实测（2026-11-26，标定壁纸 + 实拍照片按网格换算，±5 px）：上镜头圆心 (1016,826)、下镜头 (1018,≈1196)，金属圈外沿半径约 165
+  const W=1208,H=1392,AX=1017,L1=826,L2=1196,LR=165;
+  const FONT='font-family="IBM Plex Sans, PingFang SC, sans-serif"';
+  const screenPath='M130,0 H1078 A130,130 0 0 1 1208,130 V1342 A50,50 0 0 1 1158,1392 H50 A50,50 0 0 1 0,1342 V130 A130,130 0 0 1 130,0 Z';
+  const iconColors=['#3b6fd8','#2a9d8f','#7a5af5','#e07a2f','#d64571','#3d9a5a','#5c6bc0','#c9852a','#2d8bb8','#8e5bd6','#3f8f6b','#cf5a3a','#4a74c9','#9b59b6','#c0392b'];
+  const rad=d=>(d-90)*Math.PI/180;
+  const pt=(cx,cy,r,a)=>[cx+r*Math.cos(rad(a)),cy+r*Math.sin(rad(a))].map(v=>v.toFixed(1)).join(' ');
+  function lens(cx,cy){
+    return `<circle cx="${cx}" cy="${cy}" r="${LR}" fill="#020304"/>
+      <circle cx="${cx}" cy="${cy}" r="${LR-8}" fill="#07090c" stroke="#3a3f46" stroke-width="12"/>
+      <circle cx="${cx}" cy="${cy}" r="92" fill="#0c1520" stroke="#1d2a38" stroke-width="6"/>
+      <circle cx="${cx}" cy="${cy}" r="40" fill="#060a10"/>
+      <circle cx="${cx-38}" cy="${cy-40}" r="15" fill="rgba(255,255,255,.14)"/>`;
+  }
+  function grid(){let s='',k=0;for(let r=0;r<5;r++)for(let c=0;c<3;c++){const cx=150+c*255,cy=230+r*240;s+=`<rect x="${cx-72}" y="${cy-72}" width="144" height="144" rx="40" fill="${iconColors[k++]}" opacity=".5"/>`;}return s;}
+
+  // ---- 字号：以 Apple Watch 45mm 角落文字 12 pt（≈1.87 mm）为基准 ----
+  const FSIZES=[['a12','等同 Apple（12 pt · 34 px）',34],['a11','小一号（11 pt · 31 px）',31],['a10','小两号（10 pt · 28 px）',28]];
+  let FS=31;
+
+  // ---- 颜色角色：深色 / 浅色壁纸各一套默认 ----
+  // 颜色：每个缺口内容各有一套（深色 / 浅色壁纸），在该内容旁边修改；电量类内容另有四个状态色
+  const W_='#ffffff',K_='#15181d';
+  const ROLES={
+    ink:{name:'系统文字',dark:W_,light:K_},
+    time:{name:'时间',dark:W_,light:K_}, date:{name:'日期',dark:W_,light:K_},
+    battfull:{name:'剩余时长文字',dark:W_,light:K_}, battime:{name:'剩余时长',dark:W_,light:K_},
+    signal:{name:'信号 + Wi‑Fi',dark:W_,light:K_}, speed:{name:'网速',dark:W_,light:K_}, dnd:{name:'勿扰',dark:W_,light:K_},
+    music:{name:'正在播放',dark:W_,light:K_}, screen:{name:'屏幕使用',dark:W_,light:K_}, buds:{name:'耳机电量',dark:W_,light:K_},
+    weather:{name:'当前天气',dark:'#64d2ff',light:'#0369a1'}, temp:{name:'温度区间',dark:'#64d2ff',light:'#0369a1'},
+    aqi:{name:'空气质量',dark:'#34c759',light:'#15803d'}, sun:{name:'日落',dark:'#ffb340',light:'#b45309'},
+    steps:{name:'步数',dark:'#a0e60a',light:'#4d7c0f'}, alarm:{name:'闹钟',dark:'#ff9f0a',light:'#c2410c'},
+    event:{name:'日程',dark:'#ff6482',light:'#c9184a'}, timer:{name:'计时器',dark:'#ff9f0a',light:'#c2410c'},
+    battNormal:{name:'正常',dark:'#4cd38a',light:'#1f9d55'}, battLow:{name:'低电量 ≤20%',dark:'#ffb340',light:'#c47a00'},
+    battCharging:{name:'充电',dark:'#30d158',light:'#15803d'}, battCritical:{name:'危险 ≤10%',dark:'#ff453a',light:'#d70015'},
+  };
+  const BATT_ROLES=['battNormal','battLow','battCharging','battCritical'];
+
+  const BATT={normal:{lv:.82,role:'battNormal',left:'5h31m',hrs:5.5},low:{lv:.18,role:'battLow',left:'1h12m',hrs:1.2},
+              charging:{lv:.64,role:'battCharging',left:'35m',hrs:0},critical:{lv:.06,role:'battCritical',left:'21m',hrs:.35}};
+  const THEMES={
+    dark:{wp:['#101a2e','#18213a','#0c1322'],card:'rgba(255,255,255,.10)',cardStroke:'rgba(255,255,255,.16)'},
+    light:{wp:['#eef2f7','#dbe3ee','#f5f7fa'],card:'rgba(255,255,255,.55)',cardStroke:'rgba(0,0,0,.08)'},
+  };
+  let pv={bg:'dark',batt:'normal',card:'island',notif:'on',priv:'none'}, colors={dark:{},light:{}};
+  const col=k=>colors[pv.bg][k]||ROLES[k][pv.bg];
+  const battRole=()=>BATT[pv.batt].role;
+  let uid=0;
+
+  // ---- 图标（以原点为中心，约 26 px）----
+  const ICONS={
+    alarm:c=>`<circle r="12" fill="none" stroke="${c}" stroke-width="3.5"/><path d="M0 -6 V0 L5 4" stroke="${c}" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M-13 -9 L-8 -14 M13 -9 L8 -14" stroke="${c}" stroke-width="3.5" stroke-linecap="round"/>`,
+    hourglass:c=>`<path d="M-9 -13 H9 M-9 13 H9" stroke="${c}" stroke-width="3.5" stroke-linecap="round"/><path d="M-7 -12 L7 -12 L0 0 Z M-7 12 L7 12 L0 0 Z" fill="${c}" opacity=".85"/>`,
+    bolt:c=>`<path d="M3 -14 L-9 2 L-1 2 L-4 14 L9 -3 L1 -3 Z" fill="${c}"/>`,
+    cloud:c=>`<circle cx="-5" cy="2" r="8" fill="${c}"/><circle cx="5" cy="-2" r="10" fill="${c}"/><rect x="-13" y="2" width="26" height="9" rx="4.5" fill="${c}"/>`,
+    moon:c=>`<path d="M6 -12 A13 13 0 1 0 12 6 A10 10 0 0 1 6 -12 Z" fill="${c}"/>`,
+    sun:c=>`<circle r="7" fill="${c}"/><g stroke="${c}" stroke-width="3" stroke-linecap="round">${[0,45,90,135,180,225,270,315].map(a=>{const t=a*Math.PI/180;return `<line x1="${(11*Math.cos(t)).toFixed(1)}" y1="${(11*Math.sin(t)).toFixed(1)}" x2="${(15*Math.cos(t)).toFixed(1)}" y2="${(15*Math.sin(t)).toFixed(1)}"/>`}).join('')}</g>`,
+    bars:c=>{let s='';for(let i=0;i<4;i++){const h=10+5*i;s+=`<rect x="${-26+i*14}" y="${12-h}" width="9" height="${h}" rx="3" fill="${c}" fill-opacity="${i<3?1:.3}"/>`;}return s;},
+    note:c=>`<path d="M-2 -13 L10 -16 V6" stroke="${c}" stroke-width="3.5" fill="none" stroke-linejoin="round"/><ellipse cx="-6" cy="8" rx="6" ry="5" fill="${c}"/>`,
+    wifi:c=>`<g fill="none" stroke="${c}" stroke-width="4.5" stroke-linecap="round"><path d="M-17 -6 A24 24 0 0 1 17 -6"/><path d="M-10 2 A14 14 0 0 1 10 2"/></g><circle cx="0" cy="9" r="3.5" fill="${c}"/>`,
+  };
+  const ICON_W={bars:54,wifi:38};
+  const glyphW=t=>[...t].reduce((n,ch)=>n+(/[一-鿿]/.test(ch)?1:/[:.°·\s]/.test(ch)?.32:/[%]/.test(ch)?.82:/[–−]/.test(ch)?.5:.6),0);
+
+  // ---- 原生卡片（内容由系统决定，这里只是预览）----
+  // 卡片与屏幕圆角“同高起弯”：屏幕右边直线在 y=130 结束、开始转弯；卡片圆角实测约 65 px（20 dp，2026-11-25 截图拟合），
+  // 顶边放在 130−65=65，卡片右边直线也在 y=130 开始转弯。右边距 27；模组只调高度，不改圆角和内容
+  const CARD_TOP=65,CARD_R=65;
+  // 卡片底边最低到 610：上镜头金属圈顶在 y 661，药丸线在 649，上缺口的字顶约 638
+  const CSIZES=[['square','方形 356 × 356（原模块方形模式）'],['fill','填满 356 × 545（到药丸上方）']];
+  function cardRect(){const h={square:356,fill:545}[cfg.csize]||545;return {x:825,y:CARD_TOP,w:356,h,r:CARD_R};}
+  // 顶部条 y 0–65，默认留空；放内容时左对齐卡片内边距 x=859、右对齐 x=1135（字顶 y≈24 处离屏幕圆弧约 18 px），基线 y=46
+  const STRIP={SL:{name:'左',x:859,anchor:'start'},SR:{name:'右',x:1135,anchor:'end'}};
+  // 顶部条默认：未读通知的 App 图标（40 px，最多 5 个，带数字角标）+ 右端隐私点（摄像头绿 / 麦克风橙）；没有通知时整条留空
+  const NOTIFS=[['wechat','#07c160',3],['sms','#30d158',1],['qq','#12b7f5',12],['calendar','#ff3b30',0],['mail','#0a84ff',2],['bili','#fb7299',5],['meituan','#ffc300',1]];
+  const APPG={
+    wechat:`<ellipse cx="-4" cy="-2" rx="9" ry="7.5" fill="#fff"/><ellipse cx="6" cy="5" rx="7.5" ry="6" fill="#fff" stroke="#07c160" stroke-width="2"/>`,
+    sms:`<path d="M-10 -8 H10 A3 3 0 0 1 13 -5 V5 A3 3 0 0 1 10 8 H-2 L-8 13 V8 H-10 A3 3 0 0 1 -13 5 V-5 A3 3 0 0 1 -10 -8 Z" fill="#fff"/>`,
+    qq:`<ellipse cx="0" cy="-1" rx="8" ry="10" fill="#fff"/><ellipse cx="0" cy="9" rx="11" ry="3" fill="#fff"/>`,
+    calendar:`<rect x="-11" y="-9" width="22" height="20" rx="4" fill="#fff"/><rect x="-11" y="-9" width="22" height="6" rx="3" fill="#ffd0cc"/>`,
+    mail:`<rect x="-12" y="-8" width="24" height="17" rx="3" fill="#fff"/><path d="M-11 -6 L0 2 L11 -6" stroke="#0a84ff" stroke-width="2.5" fill="none"/>`,
+    bili:`<rect x="-11" y="-6" width="22" height="16" rx="4" fill="#fff"/><path d="M-5 -10 L-2 -6 M5 -10 L2 -6" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>`,
+    meituan:`<text x="0" y="7" fill="#222" font-size="20" font-weight="700" text-anchor="middle" ${FONT}>团</text>`,
+  };
+  function notifStrip(){
+    let out='';const ic=40,gap=12,y0=14,x0=859;
+    if(pv.notif==='on'){const list=NOTIFS,show=list.length>5?4:list.length;
+      for(let i=0;i<show;i++){const [k,c,n]=list[i],x=x0+i*(ic+gap);
+        out+=`<rect x="${x}" y="${y0}" width="${ic}" height="${ic}" rx="11" fill="${c}"/><g transform="translate(${x+ic/2} ${y0+ic/2})">${APPG[k]}</g>`;
+        if(n>0){const t=n>99?'99+':String(n),bw=Math.max(22,10+t.length*10);out+=`<rect x="${x+ic-bw/2-2}" y="${y0-8}" width="${bw}" height="22" rx="11" fill="#ff3b30" stroke="${pv.bg==='light'?'#eef2f7':'#101a2e'}" stroke-width="2.5"/><text x="${x+ic-2}" y="${y0+8}" fill="#fff" font-size="15" font-weight="700" text-anchor="middle" ${FONT}>${t}</text>`;}}
+      if(list.length>5){const x=x0+4*(ic+gap);out+=`<rect x="${x}" y="${y0}" width="${ic}" height="${ic}" rx="11" fill="${col('ink')}" fill-opacity=".14"/><text x="${x+ic/2}" y="${y0+27}" fill="${col('ink')}" font-size="18" font-weight="700" text-anchor="middle" ${FONT}>+${list.length-4}</text>`;}}
+    if(pv.priv!=='none'){const c=pv.priv==='cam'?'#34c759':'#ff9f0a';out+=`<circle cx="1135" cy="34" r="9" fill="${c}"/><circle cx="1135" cy="34" r="15" fill="none" stroke="${c}" stroke-opacity=".35" stroke-width="3"/>`;}
+    return out;
+  }
+  function topStrip(over){const c=over||cfg;if(c.smode==='empty')return '';if(c.smode==='text')return stripRow(c);return notifStrip();}
+  function stripRow(over){
+    const fs=FS,c=over||cfg;let out='';
+    for(const k in STRIP){const st=STRIP[k],it=GCAT.find(x=>x[0]===c[k]);if(!it||!it[2])continue;const parts=it[2]();if(!parts.length)continue;
+      const w=partsWidth(parts,fs);let x=st.anchor==='start'?st.x:st.x-w;
+      parts.forEach((p,i)=>{const pw=p.i?(ICON_W[p.i]||26):glyphW(p.t)*fs*p.k;if(i)x+=10;
+        out+=p.i?`<g transform="translate(${(x+pw/2).toFixed(1)} ${46-fs*.36})">${ICONS[p.i](p.c)}</g>`
+          :`<text x="${(x+pw/2).toFixed(1)}" y="46" fill="${p.c}" font-size="${Math.round(fs*p.k)}" font-weight="600" text-anchor="middle" ${FONT}>${p.t}</text>`;
+        x+=pw;});}
+    return out;
+  }
+  const T_=(x,y,t,c,size,o)=>`<text x="${x}" y="${y}" fill="${c}" fill-opacity="${(o&&o.op)||1}" font-size="${Math.round(size)}" font-weight="${(o&&o.w)||500}" ${FONT} text-anchor="${(o&&o.a)||'start'}">${t}</text>`;
+  const bar=(x,y,w,f,c)=>`<rect x="${x}" y="${y}" width="${w}" height="10" rx="5" fill="${c}" fill-opacity=".22"/><rect x="${x}" y="${y}" width="${w*f}" height="10" rx="5" fill="${c}"/>`;
+  const NATIVE={
+    apps:r=>{const p=34,c=(r.w-2*p-30)/2,cs=['#3b6fd8','#2a9d8f','#7a5af5','#e07a2f'],nm=['微信','相机','音乐','地图'],ink=col('ink');let s='';
+      for(let i=0;i<4;i++){const x=r.x+p+(i%2)*(c+30),y=r.y+p+20+Math.floor(i/2)*(c+90);s+=`<rect x="${x}" y="${y}" width="${c}" height="${c}" rx="${c*.24}" fill="${cs[i]}"/>`+T_(x+c/2,y+c+44,nm[i],ink,30,{a:'middle',op:.85});}
+      return s;},
+    island:r=>{const p=34,ink=col('ink');let y=r.y+p;
+      let s=`<rect x="${r.x+p}" y="${y}" width="72" height="72" rx="18" fill="#ffc300"/>`+T_(r.x+p+92,y+46,'美团外卖',ink,30,{w:600,op:.8});
+      y+=125;s+=T_(r.x+p,y,'骑手已取餐',ink,52,{w:700});y+=56;s+=T_(r.x+p,y,'预计 12:30 送达',ink,32,{op:.75});
+      y+=46;s+=bar(r.x+p,y,r.w-2*p,.62,'#ffc300');y+=72;
+      s+=T_(r.x+p,y,'骑手距你 1.2 公里',ink,26,{op:.7});
+      y+=40;s+=`<rect x="${r.x+p}" y="${y}" width="${r.w-2*p}" height="80" rx="40" fill="${ink}" fill-opacity=".12"/>`+T_(r.x+r.w/2,y+51,'联系骑手',ink,30,{a:'middle',w:600});
+      return s;},
+    widget:r=>{const p=34,ink=col('ink'),wc=col('weather');let y=r.y+p+40;
+      let s=T_(r.x+p,y,'北京市',ink,30,{w:600,op:.8});y+=130;s+=T_(r.x+p,y,'18°',ink,130,{w:300});
+      y+=60;s+=T_(r.x+p,y,'多云 · 12° / 21°',wc,32,{w:600});y+=90;
+      const hrs=[['10时','16°'],['13时','21°'],['16时','19°'],['19时','15°']],cw=(r.w-2*p)/4;
+      hrs.forEach(([h,t],i)=>{const cx=r.x+p+cw*i+cw/2;s+=T_(cx,y,h,ink,24,{a:'middle',op:.6})+`<g transform="translate(${cx} ${y+34}) scale(1.2)">${ICONS.cloud(wc)}</g>`+T_(cx,y+90,t,ink,28,{a:'middle',w:600});});
+      y+=160;s+=T_(r.x+p,y,'空气 优 · 日落 17:02',ink,28,{op:.7});
+      return s;},
+  };
+  function nativeCard(id){const th=THEMES[pv.bg],r=cardRect();
+    return `<defs><clipPath id="cc-${id}"><rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="${r.r}"/></clipPath></defs><rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="${r.r}" fill="${th.card}" stroke="${th.cardStroke}" stroke-width="2"/><g clip-path="url(#cc-${id})">${NATIVE[pv.card](r)}</g>`;}
+
+  // ---- 药丸线 ----
+  // 沿线长度 s 从顶部正中起顺时针：右上 1/4 弧 → 右直边 → 右下 1/4 弧 → 左下 1/4 弧 → 左直边 → 左上 1/4 弧
+  // 药丸半径 177：离镜头金属圈约 12 px；右边线外沿离屏幕边约 10 px、底边约 15 px，所以右、下两处不断开、不放字
+  const PR=177,PD=L2-L1,PQ=Math.PI*PR/2,PL=4*PQ+2*PD;
+  function pillPt(s){s=((s%PL)+PL)%PL;let a;
+    if(s<PQ){a=s/PR;return [AX+PR*Math.sin(a),L1-PR*Math.cos(a)];}
+    if(s<PQ+PD)return [AX+PR,L1+(s-PQ)];
+    if(s<2*PQ+PD){a=(s-PQ-PD)/PR;return [AX+PR*Math.cos(a),L2+PR*Math.sin(a)];}
+    if(s<3*PQ+PD){a=(s-2*PQ-PD)/PR;return [AX-PR*Math.sin(a),L2+PR*Math.cos(a)];}
+    if(s<3*PQ+2*PD)return [AX-PR,L2-(s-3*PQ-PD)];
+    a=(s-3*PQ-2*PD)/PR;return [AX-PR*Math.cos(a),L1-PR*Math.sin(a)];}
+  function pillSeg(s0,s1){let d='';for(let t=s0;t<s1;t+=3){const [x,y]=pillPt(t);d+=(d?'L':'M')+x.toFixed(1)+' '+y.toFixed(1)+' ';}const [x,y]=pillPt(s1);return d+'L'+x.toFixed(1)+' '+y.toFixed(1);}
+  const GAPS={T:{name:'上',s:0,max:330},L:{name:'左',s:3*PQ+1.5*PD,max:300}};
+
+  // 缺口内容：parts = 缺口里的字 / 图标；line = 它顺时针后面那一整段线表示的量（一个缺口只对应一根线）
+  // 线型：prog 进度（从文字往外长）｜pips 按格点亮｜range 渐变区间 + 当前标记
+  const P=(t,c,k)=>({t,c,k:k||1}), I=(i,c)=>({i,c});
+  const prog=(f,c)=>({type:'prog',f,c}), pips=(n,lit,c)=>({type:'pips',n,lit,c}), range=(cols,f)=>({type:'range',cols,f});
+  const TEMP=['#5ac8fa','#ffd60a','#ff9f0a'], AQIC=['#34c759','#ffd60a','#ff9f0a','#ff453a','#af52de'], SUNC=['#ffd60a','#ff9f0a','#ff6482'];
+  function mix(a,b,t){const h=x=>[1,3,5].map(i=>parseInt(x.slice(i,i+2),16)),A=h(a),B=h(b);return '#'+A.map((v,i)=>Math.round(v+(B[i]-v)*t).toString(16).padStart(2,'0')).join('');}
+  const hours=(h,c)=>({type:'hours',h,c});
+  // 第 6 项 = 特殊情况下的表现
+  const GCAT=[
+    ['none','（空，线并给前一个缺口）',()=>[],()=>null,'—','—'],
+    ['time','时间',()=>[P('09:41',col('time'),1.08)],()=>({type:'prog',f:(9+41/60)/24,c:col('time'),marks:[.25,.5,.75]}),'今日已过（00:00 → 24:00），线上三个小点是 6 / 12 / 18 点','零点归零重新开始'],
+    ['date','日期',()=>[P('周一 23',col('date'))],()=>pips(7,1,col('date')),'本周第几天（7 格，周一亮 1 格，周日 7 格全亮）','每周一归零'],
+    ['battfull','电量 % + 剩余时长',()=>{const b=BATT[pv.batt],ch=pv.batt==='charging',c2=ch?col('battCharging'):col('battfull');return [P(Math.round(b.lv*100)+'%',col(battRole())),I(ch?'bolt':'hourglass',c2),P(b.left,c2)];},()=>prog(BATT[pv.batt].lv,col(battRole())),'电量（剩余时长只在文字里）','≤20% 变低电量色，≤10% 变危险色；充电时变充电色、文字换成 ⚡ 充满还需'],
+    ['batt','电量 %',()=>[P(Math.round(BATT[pv.batt].lv*100)+'%',col(battRole()))],()=>prog(BATT[pv.batt].lv,col(battRole())),'电量','同上，按状态变色'],
+    ['battime','剩余时长',()=>{const ch=pv.batt==='charging',c=ch?col('battCharging'):col('battime');return [I(ch?'bolt':'hourglass',c),P(BATT[pv.batt].left,c)];},()=>hours(pv.batt==='charging'?35/60:BATT[pv.batt].hrs,pv.batt==='charging'?col('battCharging'):col('battime')),'剩余小时：每格 1 小时，越用越往文字收（和闹钟同一种画法）','充电时改为“充满还需”，同样每格 1 小时；系统给不出预测时只显示文字、线为淡线'],
+    ['signal','信号 + Wi‑Fi',()=>[I('bars',col('signal')),P('5G',col('signal')),I('wifi',col('signal'))],()=>pips(3,3,col('signal')),'当前上网用的连接强度：连 Wi‑Fi 时 Wi‑Fi 3 格，否则移动信号 4 格','无服务 / 飞行模式时线为淡线，文字显示“无服务”或飞机图标'],
+    ['speed','网速',()=>[P('1.2 MB/s',col('speed'))],()=>null,'无（淡线，只保持药丸完整）','无流量时显示 0 KB/s'],
+    ['dnd','勿扰 / 静音',()=>[I('moon',col('dnd')),P('勿扰',col('dnd'))],()=>null,'无（淡线，只保持药丸完整）','未开启时文字变暗显示“响铃”'],
+    ['weather','当前天气',()=>[I('cloud',col('weather')),P('18° 多云',col('weather'))],()=>range(TEMP,.67),'今日温度区间（最低 12° → 最高 21°，蓝→橙），白点 = 当前 18°','天气数据过期（> 2 小时）时线为淡线'],
+    ['aqi','空气质量',()=>[P('AQI 42 优',col('aqi'))],()=>range(AQIC,.14),'AQI 色阶（0 优 → 300+ 严重），白点 = 当前值','—'],
+    ['sun','日出日落',()=>[I('sun',col('sun')),P('17:02',col('sun'))],()=>range(SUNC,.27),'白天的色阶（日出 6:58 → 日落 17:02），白点 = 太阳现在的位置','日落后文字换成下一次日出时间，线换成夜间色阶（深蓝）'],
+    ['steps','步数',()=>[P('8,432 步',col('steps'))],()=>prog(.84,col('steps')),'步数 / 目标 10,000','达标后线满格并稍微变亮；零点归零'],
+    ['alarm','下一个闹钟',()=>[I('alarm',col('alarm')),P('12:30',col('alarm'))],()=>hours(2+49/60,col('alarm')),'距响铃倒计时：每格 1 小时，最外一格按分钟缩短（示例 2h49m），越近越往文字收，响铃时走完','超过格数时全亮；没有闹钟时文字显示“无闹钟”、线为淡线'],
+    ['event','下一个日程',()=>[P('14:00 周会',col('event'))],()=>hours(4+19/60,col('event')),'距开始倒计时（和闹钟同一种画法，示例 4h19m）','日程进行中时线改为“已进行”的进度；今天没有日程时显示“无日程”'],
+    ['music','正在播放',()=>[I('note',col('music')),P('晴天',col('music'))],()=>prog(.4,col('music')),'播放进度 1:47 / 4:29','暂停时线变暗；没在播放时显示“未播放”、线为淡线'],
+    ['screen','屏幕使用',()=>[P('2h10m',col('screen'))],()=>prog(2.17/4,col('screen')),'今日使用 / 限额 4 h（限额可设）','超过限额后线满格并变成危险色'],
+    ['timer','计时器',()=>[P('04:32',col('timer'))],()=>prog(.62,col('timer')),'剩余比例（倒计时越走越短，结束时走完）','没有计时器时显示“无计时”、线为淡线'],
+    ['buds','耳机电量',()=>[P('耳机 70%',col('buds'))],()=>prog(.7,col('buds')),'两只耳机中较低的电量','未连接时显示“未连接”、线为淡线'],
+  ];
+
+  // 每项内容可改的颜色：电量类 = 四个状态色（+ 剩余时长文字色）；区间类的色阶固定，只改文字色
+  const colorKeys=id=>id==='none'?[]:id==='batt'?BATT_ROLES:id==='battfull'?[...BATT_ROLES,'battfull']:id==='battime'?['battime','battCharging']:id==='weather'||id==='aqi'||id==='sun'?[id]:[id];
+
+  function partsWidth(parts,fs){return parts.reduce((n,p,i)=>n+(p.i?(ICON_W[p.i]||26):glyphW(p.t)*fs*p.k)+(i?10:0),0);}
+  // 弧上排一组 parts：cy 镜头圆心；center 中心角；up=上弧（顺时针、字头朝外）/下弧（逆时针、字头朝上）
+  function arcParts(parts,fs,cy,center,up){
+    const dpp=180/Math.PI/PR,total=partsWidth(parts,fs);let cur=-total/2,out='';
+    parts.forEach((p,i)=>{const w=p.i?(ICON_W[p.i]||26):glyphW(p.t)*fs*p.k;if(i)cur+=10;const mid=cur+w/2;cur+=w;
+      const a=up?center+mid*dpp:center-mid*dpp;
+      if(p.i){const [x,y]=pt(AX,cy,PR,a).split(' ');out+=`<g transform="translate(${x} ${y}) rotate(${up?a:a-180}) scale(.85)">${ICONS[p.i](p.c)}</g>`;}
+      else{const span=(w+24)*dpp,a0=a-span/2,a1=a+span/2,pid='pw'+(uid++);
+        const d=up?`M${pt(AX,cy,PR,a0)} A${PR} ${PR} 0 0 1 ${pt(AX,cy,PR,a1)}`:`M${pt(AX,cy,PR,a1)} A${PR} ${PR} 0 0 0 ${pt(AX,cy,PR,a0)}`;
+        out+=`<path id="${pid}" d="${d}" fill="none"/><text fill="${p.c}" font-size="${Math.round(fs*p.k)}" font-weight="600" dominant-baseline="central" ${FONT}><textPath href="#${pid}" startOffset="50%" text-anchor="middle">${p.t}</textPath></text>`;}
+    });return out;}
+  // 直边上排一组 parts：右边旋转 90°（从上往下读），左边 -90°（从下往上读），字头朝外
+  function sideParts(parts,fs,x,rot){
+    const total=partsWidth(parts,fs);let cur=-total/2,inner='';
+    parts.forEach((p,i)=>{const w=p.i?(ICON_W[p.i]||26):glyphW(p.t)*fs*p.k;if(i)cur+=10;
+      inner+=p.i?`<g transform="translate(${(cur+w/2).toFixed(1)} 0) scale(.85)">${ICONS[p.i](p.c)}</g>`
+        :`<text x="${(cur+w/2).toFixed(1)}" y="0" fill="${p.c}" font-size="${Math.round(fs*p.k)}" font-weight="600" text-anchor="middle" dominant-baseline="central" ${FONT}>${p.t}</text>`;
+      cur+=w;});
+    return `<g transform="translate(${x} ${(L1+L2)/2}) rotate(${rot})">${inner}</g>`;}
+
+  // ---- 第 18 轮：腰窝 = 两个尖对尖的三角，用竖条填充；竖条从尖往外亮，亮几根表示数值 ----
+  // 竖条离镜头金属圈 12 px（边界圆半径 = 165 + 12 = 177），每边 10 根、间距 17 px，最外一根高 232 px，最靠中间一根 17 px
+  const BAR_N=10,BAR_R=177,WY=(L1+L2)/2;
+  const barX=side=>Array.from({length:BAR_N},(_,i)=>side<0?1007-i*15.1:1027+i*15.1);  // i=0 在尖（中间），i=9 在外侧；左侧最外一根 x≈871，离“左中”40 px 的字约 13 px
+  const barSpan=x=>{const dx=Math.abs(x-AX),h=Math.sqrt(Math.max(0,BAR_R*BAR_R-dx*dx));return [L1+h,L2-h];};
+  // 三角能表示的内容：f = 0–1；label = 断口里的精确值；cols = 渐变色阶（可选）；role = 颜色角色
+  const PCAT=[
+    ['none','（空）',()=>null],
+    ['batt','电量',()=>({f:BATT[pv.batt].lv,label:Math.round(BATT[pv.batt].lv*100)+'%',role:'batt'})],
+    ['day','今日已过（显示时间）',()=>({f:(9+41/60)/24,label:'09:41',role:'time'})],
+    ['steps','步数目标',()=>({f:.84,label:'8432',role:'steps'})],
+    ['alarm','闹钟倒计时（每根 1 小时）',()=>({f:(2+49/60)/BAR_N,label:'12:30',role:'alarm'})],
+    ['event','日程倒计时（每根 1 小时）',()=>({f:(4+19/60)/BAR_N,label:'14:00',role:'event'})],
+    ['screen','屏幕使用 / 限额',()=>({f:2.17/4,label:'2h10m',role:'screen'})],
+    ['timer','计时器剩余',()=>({f:.62,label:'4:32',role:'timer'})],
+    ['signal','信号强度',()=>({f:.75,label:'5G',role:'signal'})],
+    ['buds','耳机电量',()=>({f:.7,label:'70%',role:'buds'})],
+    ['weather','温度区间（色阶）',()=>({f:.67,label:'18°',role:'weather',cols:TEMP})],
+    ['aqi','空气质量（色阶）',()=>({f:.14,label:'42',role:'aqi',cols:AQIC})],
+  ];
+  // 两个半环能表示的内容：沿用缺口目录里各项的线
+  const RCAT2=GCAT.filter(c=>c[0]==='none'||c[3]());
+  const BREAK_FS=()=>Math.round(FS*.8);
+  function pocket(side,item,cfg){
+    if(!item)return '';const v=item[2]();if(!v)return '';
+    const c=v.role==='batt'?col(battRole()):col(v.role);let out='';
+    barX(side).forEach((x,i)=>{const [y0,y1]=barSpan(x),len=y1-y0,mid=(y0+y1)/2,pad=Math.min(4,len/4);
+      const bc=v.cols?mix(v.cols[Math.min(v.cols.length-2,Math.floor(i/(BAR_N-1)*(v.cols.length-1)))],v.cols[Math.min(v.cols.length-1,Math.floor(i/(BAR_N-1)*(v.cols.length-1))+1)],(i/(BAR_N-1)*(v.cols.length-1))%1):c;
+      const line=(a,b,col_,op)=>`<line x1="${x}" y1="${a.toFixed(1)}" x2="${x}" y2="${b.toFixed(1)}" stroke="${col_}" stroke-width="8" stroke-linecap="round"${op!=null?` stroke-opacity="${op}"`:''}/>`;
+      const a=y0+pad+4,b=y1-pad-4;
+      out+=line(a,Math.max(a,b),bc,.16);
+      // 点亮顺序：默认从外往里（数值低时剩下外侧最高的几根，最显眼）；可选从尖往外
+      const k=(cfg.fill||'out')==='out'?BAR_N-1-i:i,lit=Math.max(0,Math.min(1,v.f*BAR_N-k));
+      if(v.cols){ if(Math.abs(i-v.f*(BAR_N-1))<.5) out+=line(a,Math.max(a,b),bc)+`<circle cx="${x}" cy="${mid}" r="7" fill="#fff"/>`; else out+=line(a,Math.max(a,b),bc,.55); }
+      else if(lit>0){const hl=(b-a)*lit/2;out+=line(mid-hl,mid+hl,bc);}
+    });
+    return out;
+  }
+  function pillFace(cfg){
+    let out='';const ink=col('ink');
+    const path=(a,b,c,op,cap)=>{const lo=Math.min(a,b),hi=Math.max(a,b);if(hi-lo<1)return '';return `<path d="${pillSeg(lo,hi)}" fill="none" stroke="${c}"${op!=null?` stroke-opacity="${op}"`:''} stroke-width="7" stroke-linecap="${cap||'round'}"/>`;};
+    function drawLine(spec,near,far){
+      const dir=far>near?1:-1,len=Math.abs(far-near),at=t=>near+dir*t;
+      if(!spec)return path(near,far,ink,.18);
+      const pip=(t0,t1,c,op)=>t1-t0>7.5?path(at(t0+3.5),at(t1-3.5),c,op):t1-t0>0.5?path(at((t0+t1)/2-.25),at((t0+t1)/2+.25),c,op):'';
+      if(spec.type==='prog'){let o=path(near,far,spec.c,.22)+(spec.f>0?path(near,at(Math.max(1,len*spec.f)),spec.c):'');
+        (spec.marks||[]).forEach(m=>{const [x,y]=pillPt(at(len*m));o+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.2" fill="${pv.bg==='light'?'#ffffff':'#0c1322'}" fill-opacity=".85"/>`;});
+        return o;}
+      if(spec.type==='pips'||spec.type==='hours'){const n=spec.type==='pips'?spec.n:Math.max(1,Math.min(12,Math.floor(len/24))),lit=spec.type==='pips'?spec.lit:spec.h,step=len/n,gap=Math.min(7,step*.3);let o='';
+        for(let i=0;i<n;i++){const t0=i*step+gap/2,t1=(i+1)*step-gap/2;o+=pip(t0,t1,spec.c,.22);const l=Math.max(0,Math.min(1,lit-i));if(l>0)o+=pip(t0,t0+(t1-t0)*l,spec.c);}
+        return o;}
+      if(spec.type==='range'){const k=24,cs=spec.cols;let o='';
+        for(let i=0;i<k;i++){const t=i/(k-1),sg=t*(cs.length-1),j=Math.min(cs.length-2,Math.floor(sg));o+=path(at(len*i/k),at(len*(i+1)/k),mix(cs[j],cs[j+1],sg-j),.9,'butt');}
+        const [x,y]=pillPt(at(len*spec.f));return o+`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="8" fill="#fff" stroke="${pv.bg==='light'?'#15181d':'#0c1322'}" stroke-width="3"/>`;}
+      return '';
+    }
+    // ---- 第 21 轮：左上 / 左下的字沿药丸弧排在两颗镜头的左上角、左下角，线在字处断开；三处字统一 = 档位 × 1.3（默认 40 px）----
+    // 弧形字中心半径 187（药丸线 177 往外 10 px），字里侧离镜头金属圈约 8 px
+    const sRM=PQ+PD/2,CF=Math.round(FS*1.3),RT=PR+10,DEG=Math.PI/180;
+    const part=k=>{const c=RCAT2.find(x=>x[0]===cfg[k]);return c&&c[0]!=='none'?c:null;};
+    const pit=k=>PCAT.find(x=>x[0]===cfg[k])||PCAT[0];
+    const lu=part('LU'),ld=part('LD'),lmItem=pit('LM'),lm=lmItem[2]();
+    const SHORT={steps:()=>[P('8432',col('steps'))],event:()=>[P('14:00',col('event'))],battfull:()=>[P(Math.round(BATT[pv.batt].lv*100)+'%',col(battRole()))],
+      speed:()=>[P('1.2M',col('speed'))],buds:()=>[P('70%',col('buds'))],screen:()=>[P('2h10',col('screen'))],weather:()=>[I('cloud',col('weather')),P('18°',col('weather'))],date:()=>[P('周一 23',col('date'))]};
+    const partsOf=c=>c?(SHORT[c[0]]?SHORT[c[0]]():c[2]()):[];
+    const fitTo=(parts,f0,max)=>{let f=f0,w=partsWidth(parts,f);if(w>max){f=f0*max/w;w=max;}return [f,w];};
+    // 沿弧排一组字：cy 镜头圆心，center 中心角（从正上方顺时针），up=字头朝外（上方弧）/ 字头朝镜头（下方弧），r 半径
+    function arcAt(parts,f,cy,center,up,r){
+      const dpp=180/Math.PI/r,total=partsWidth(parts,f);let cur=-total/2,o='';
+      parts.forEach((q,i)=>{const w=q.i?(ICON_W[q.i]||26)*f/FS:glyphW(q.t)*f*q.k;if(i)cur+=10;const mid=cur+w/2;cur+=w;
+        const a=up?center+mid*dpp:center-mid*dpp;
+        if(q.i){const [x,y]=pt(AX,cy,r,a).split(' ');o+=`<g transform="translate(${x} ${y}) rotate(${up?a:a-180}) scale(${(f/FS*.9).toFixed(2)})">${ICONS[q.i](q.c)}</g>`;}
+        else{const span=(w+24)*dpp,a0=a-span/2,a1=a+span/2,pid='pw'+(uid++);
+          const d=up?`M${pt(AX,cy,r,a0)} A${r} ${r} 0 0 1 ${pt(AX,cy,r,a1)}`:`M${pt(AX,cy,r,a1)} A${r} ${r} 0 0 0 ${pt(AX,cy,r,a0)}`;
+          o+=`<path id="${pid}" d="${d}" fill="none"/><text fill="${q.c}" font-size="${Math.round(f*q.k)}" font-weight="600" dominant-baseline="central" ${FONT}><textPath href="#${pid}" startOffset="50%" text-anchor="middle">${q.t}</textPath></text>`;}});
+      return o;}
+    const luP=partsOf(lu),ldP=partsOf(ld);
+    const [luF,luW]=fitTo(luP,CF,150),[ldF,ldW]=fitTo(ldP,CF,130);
+    // 左上：中心 315°（上镜头左上 45°）；左下：中心 225°（下镜头左下 45°）。换算成药丸线上的沿线长度，断口 = 字宽（按线半径折算）+ 两头各 10 px
+    const cTL=315,cBL=225;
+    const sTLc=3*PQ+2*PD+PR*(cTL-270)*DEG, sBLc=2*PQ+PD+PR*(cBL-180)*DEG;
+    const hTL=luW?luW*PR/RT/2+10:0, hBL=ldW?ldW*PR/RT/2+10:0;
+    out+=drawLine(lu?lu[3]():null,sTLc+hTL,PL+sRM-8);     // 左上的线：从字的右端出发，顺时针越过顶部到右中
+    out+=drawLine(ld?ld[3]():null,sBLc-hBL,sRM+8);        // 左下的线：从字的下端出发，逆时针绕过底部到右中
+    // 左中：竖排在左直边 y 1011（与两角同字号），对应两个三角；左边其余部分画淡线
+    const lmT=lm?[P(lm.label,lm.role==='batt'?col(battRole()):col(lm.role))]:[];
+    const [lmF,lmW]=fitTo(lmT,CF,150);const sLM=3*PQ+PD+(L2-WY),lmH=lmW?lmW/2+13:0;
+    out+=path(sBLc+hBL,sLM-lmH,ink,.18)+path(sLM+lmH,sTLc-hTL,ink,.18);
+    out+=pocket(-1,lmItem,cfg)+pocket(1,cfg.WR==='mirror'?lmItem:pit('WR'),cfg);
+    if(lmT.length){const q=lmT[0];out+=`<g transform="translate(${AX-PR} ${WY}) rotate(-90)"><text x="0" y="0" fill="${q.c}" font-size="${Math.round(lmF)}" font-weight="600" text-anchor="middle" dominant-baseline="central" ${FONT}>${q.t}</text></g>`;}
+    if(luP.length)out+=arcAt(luP,luF,L1,cTL,true,RT);
+    if(ldP.length)out+=arcAt(ldP,ldF,L2,cBL,false,RT);
+    return out;
+  }
+
+  function themedDevice(id,content,label,vb){
+    const th=THEMES[pv.bg];
+    return `<svg class="dev" viewBox="${vb||'-28 -28 1264 1448'}" role="img" aria-label="${label}">
+      <defs><linearGradient id="wp-${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${th.wp[0]}"/><stop offset=".6" stop-color="${th.wp[1]}"/><stop offset="1" stop-color="${th.wp[2]}"/></linearGradient>
+      <clipPath id="clip-${id}"><path d="${screenPath}"/></clipPath></defs>
+      <path d="M130,-24 H1078 A154,154 0 0 1 1232,130 V1342 A74,74 0 0 1 1158,1416 H50 A74,74 0 0 1 -24,1342 V130 A154,154 0 0 1 130,-24 Z" fill="#2b2f35"/>
+      <g clip-path="url(#clip-${id})"><rect width="${W}" height="${H}" fill="url(#wp-${id})"/>${grid()}${content}</g>
+      ${lens(AX,L1)}${lens(AX,L2)}</svg>`;
+  }
+
+  // ---- 配置与持久化 ----
+  const DEFAULT={fs:'a11',csize:'fill',smode:'empty',LU:'time',LM:'batt',LD:'steps',WR:'mirror',fill:'out'};
+  let cfg=Object.assign({},DEFAULT);
+  try{const v=JSON.parse(localStorage.getItem('flip2-pill-v16')||'null');if(v)cfg=Object.assign(cfg,v);}catch(e){}
+  try{const v=JSON.parse(localStorage.getItem('flip2-colors-v2')||'null');if(v&&v.dark&&v.light)colors=v;}catch(e){}
+  const save=()=>{try{localStorage.setItem('flip2-pill-v16',JSON.stringify(cfg));localStorage.setItem('flip2-colors-v2',JSON.stringify(colors));}catch(e){}};
+
+  function render(){
+    uid=0;FS=(FSIZES.find(f=>f[0]===cfg.fs)||FSIZES[1])[2];
+    const face=pillFace(cfg);
+    document.getElementById('m-full').innerHTML=themedDevice('full',topStrip()+nativeCard('full')+face,'外屏完整设计：原生卡片与药丸环');
+    const guide=`<circle cx="1078" cy="130" r="130" fill="none" stroke="#5ee0ff" stroke-width="2" stroke-dasharray="6 6" opacity=".55"/><circle cx="1116" cy="130" r="65" fill="none" stroke="#ffd166" stroke-width="2" stroke-dasharray="5 5" opacity=".7"/><line x1="790" y1="130" x2="1220" y2="130" stroke="#ffd166" stroke-width="2" stroke-dasharray="6 6" opacity=".55"/>`;
+    uid=700;document.getElementById('m-top-a').innerHTML=themedDevice('ta',nativeCard('ta')+guide,'顶部留空','790 -20 440 330');
+    uid=500;
+    document.getElementById('m-zoom').innerHTML=themedDevice('zoom',pillFace(cfg),'镜头区放大','790 600 430 792');
+  }
+  function buildCfg(){
+    const sel=(k,label,list)=>`<label for="cfg-${k}"><b>${label}</b><select id="cfg-${k}" data-k="${k}">${list.map(c=>`<option value="${c[0]}"${cfg[k]===c[0]?' selected':''}>${c[1]}</option>`).join('')}</select></label>`;
+    const seg=(key,opts)=>`<div class="seg3 n${opts.length}" data-m="${key}">${opts.map(([v,t])=>`<button type="button" data-v="${v}" class="${cfg[key]===v?'on':''}" aria-pressed="${cfg[key]===v}">${t}</button>`).join('')}</div>`;
+    const chip=r=>`<button type="button" class="swb" data-role="${r}" aria-label="修改 ${ROLES[r].name} 颜色"><span class="sw" style="background:${col(r)}"></span>${BATT_ROLES.includes(r)?ROLES[r].name:'颜色'}</button>`;
+    let h='';
+    const pkeys=id=>{const it=PCAT.find(x=>x[0]===id);if(!it||id==='none'||id==='mirror')return [];return id==='batt'?BATT_ROLES:[{day:'time'}[id]||id];};
+    h+=`<div class="lensbox"><h4>左侧三处文字</h4><p class="hint" style="margin:0">左上、左下的字沿药丸弧排在两颗镜头的左上角和左下角，线在字处断开：左上的线越过顶部到右中，左下的线绕过底部到右中。左中竖排在两镜头之间，对应两个三角竖条。三处字同大（默认 40 px）。点色块改颜色。</p>`;
+    h+=`<div class="gaprow">${sel('LU','左上 · 上方长线',RCAT2)}${colorKeys(cfg.LU).length?`<div class="swrow">${colorKeys(cfg.LU).map(chip).join('')}</div>`:''}</div>`;
+    h+=`<div class="gaprow">${sel('LM','左中 · 三角竖条',PCAT)}${pkeys(cfg.LM).length?`<div class="swrow">${pkeys(cfg.LM).map(chip).join('')}</div>`:''}</div>`;
+    h+=`<div class="gaprow">${sel('LD','左下 · 下方长线',RCAT2)}${colorKeys(cfg.LD).length?`<div class="swrow">${colorKeys(cfg.LD).map(chip).join('')}</div>`:''}</div></div>`;
+    h+=`<div class="lensbox"><h4>右三角（不放字）</h4>${sel('WR','右三角',[['mirror','跟随左中（对称）'],...PCAT])}${pkeys(cfg.WR).length?`<div class="swrow">${pkeys(cfg.WR).map(chip).join('')}</div>`:''}
+      <div class="gaprow"><label><b>竖条点亮顺序</b></label>${seg('fill',[['out','从外往里'],['tip','从尖往外']])}</div></div>`;
+    h+=`<div class="lensbox"><h4>卡片 · 只调高度</h4><p class="hint" style="margin:0">顶边固定在 y=65，卡片圆角（实测 65）和屏幕圆角在同一高度 y=130 开始转弯；圆角保持系统默认，卡片里显示什么由系统决定，模组不改。</p>${sel('csize','高度',CSIZES)}</div>`;
+    h+=`<div class="lensbox"><h4>字号</h4><p class="hint" style="margin:0">腰窝大数字 = 档位 × 1.3（默认 40 px）；以 Apple Watch 45 mm 角落文字（12 pt ≈ 1.87 mm）为基准。</p>${sel('fs','缺口文字',FSIZES)}</div>`;
+    const el=document.getElementById('cfg-grid');el.innerHTML=h;
+    el.querySelectorAll('select').forEach(x=>x.addEventListener('change',()=>{cfg[x.dataset.k]=x.value;save();refresh();}));
+    el.querySelectorAll('.seg3 button').forEach(b=>b.addEventListener('click',()=>{cfg[b.parentElement.dataset.m]=b.dataset.v;save();refresh();}));
+    el.querySelectorAll('.swb').forEach(b=>b.addEventListener('click',()=>openPicker(b.dataset.role)));
+  }
+
+  // ---- 调色板弹窗（照 HyperDuo：先选深/浅背景，再从调色板挑）----
+  function hsl(h,s,l){const a=s*Math.min(l,1-l),f=n=>{const k=(n+h/30)%12,c=l-a*Math.max(-1,Math.min(k-3,9-k,1));return Math.round(255*c).toString(16).padStart(2,'0')};return '#'+f(0)+f(8)+f(4);}
+  const PAL=[];
+  [.82,.68,.55,.42].forEach(L=>[0,28,45,95,140,175,200,220,265,320].forEach(h=>PAL.push(hsl(h,.9,L))));
+  ['#ffffff','#e5e7eb','#c4c9d1','#9ca3af','#6b7280','#4b5563','#374151','#1f2937','#15181d','#000000'].forEach(c=>PAL.push(c));
+  const dlg=document.getElementById('dlg');let pick=null;
+  function paintPicker(){
+    const cur=pick.draft[pick.bg];
+    document.querySelectorAll('#dlg-bg button').forEach(b=>b.classList.toggle('on',b.dataset.v===pick.bg));
+    document.getElementById('dlg-pal').innerHTML=PAL.map(c=>`<button type="button" style="background:${c}" data-c="${c}" aria-label="${c}"${c===cur?' class="on"':''}></button>`).join('');
+    document.getElementById('dlg-sw').style.background=cur;
+    document.getElementById('dlg-hex').textContent=cur.toUpperCase();
+    document.querySelectorAll('#dlg-pal button').forEach(b=>b.addEventListener('click',()=>{pick.draft[pick.bg]=b.dataset.c;paintPicker();}));
+  }
+  function openPicker(role){
+    pick={mode:'pick',role,bg:pv.bg,draft:{dark:colors.dark[role]||ROLES[role].dark,light:colors.light[role]||ROLES[role].light}};
+    document.getElementById('dlg-title').textContent=(BATT_ROLES.includes(role)?'电量 · ':'')+ROLES[role].name+(role==='ink'?'':' 颜色');
+    document.getElementById('dlg-sum').textContent='分别设置深色与浅色壁纸下使用的颜色。';
+    document.getElementById('dlg-bg').hidden=false;document.getElementById('dlg-pal').hidden=false;document.querySelector('.dlg-cur').hidden=false;
+    document.getElementById('dlg-ok').textContent='完成';
+    paintPicker();dlg.hidden=false;document.getElementById('dlg-ok').focus();
+  }
+  function openConfirm(title,sum,onOk){
+    pick={mode:'confirm',onOk};
+    document.getElementById('dlg-title').textContent=title;document.getElementById('dlg-sum').textContent=sum;
+    document.getElementById('dlg-bg').hidden=true;document.getElementById('dlg-pal').hidden=true;document.querySelector('.dlg-cur').hidden=true;
+    document.getElementById('dlg-ok').textContent='恢复';dlg.hidden=false;document.getElementById('dlg-cancel').focus();
+  }
+  document.querySelectorAll('#dlg-bg button').forEach(b=>b.addEventListener('click',()=>{pick.bg=b.dataset.v;paintPicker();}));
+  const closeDlg=()=>{dlg.hidden=true;pick=null;};
+  document.getElementById('dlg-cancel').addEventListener('click',closeDlg);
+  dlg.addEventListener('click',e=>{if(e.target===dlg)closeDlg();});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!dlg.hidden)closeDlg();});
+  document.getElementById('dlg-ok').addEventListener('click',()=>{
+    if(pick.mode==='pick'){colors.dark[pick.role]=pick.draft.dark;colors.light[pick.role]=pick.draft.light;}
+    else pick.onOk();
+    save();closeDlg();refresh();
+  });
+
+  // ---- 预览切换 ----
+  document.querySelectorAll('.chips[data-pv] button').forEach(b=>b.addEventListener('click',()=>{pv[b.parentElement.dataset.pv]=b.dataset.v;refresh();}));
+  document.getElementById('cfg-reset').addEventListener('click',()=>openConfirm('全部恢复默认','左侧三处内容、右三角、各项颜色（深色、浅色两套）、卡片高度和字号都会回到默认。',()=>{cfg=Object.assign({},DEFAULT);colors={dark:{},light:{}};}));
+  function refresh(){
+    document.querySelectorAll('.chips[data-pv] button').forEach(b=>b.classList.toggle('on',pv[b.parentElement.dataset.pv]===b.dataset.v));
+    render();buildCfg();
+  }
+  document.getElementById('cat-rows').innerHTML=GCAT.slice(1).map(c=>{const l=c[3]();return `<tr><td>${c[1]}</td><td>${c[4]}</td><td>${!l?'无':l.type==='prog'?'进度':l.type==='pips'?'按格':l.type==='hours'?'按小时倒计时':'区间'}</td><td>${c[5]}</td></tr>`;}).join('');
+  refresh();
+})();
+</script>
+
+</html>
