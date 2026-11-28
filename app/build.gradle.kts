@@ -34,4 +34,6 @@ android {
 dependencies {
     // LSPosed 新版接口（libxposed API 101），运行时由框架提供
     compileOnly("io.github.libxposed:api:101.0.1")
+
+    testImplementation("junit:junit:4.13.2")
 }

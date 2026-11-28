@@ -25,6 +25,8 @@ final class PillOverlay {
     private WindowManager windowManager;
     private PillView view;
     private int attachedDisplayId = Display.INVALID_DISPLAY;
+    private final FaceDataSource dataSource;
+    private FaceData latest;
 
     private final DisplayManager.DisplayListener listener = new DisplayManager.DisplayListener() {
         @Override public void onDisplayAdded(int displayId) { refresh(); }
@@ -35,6 +37,7 @@ final class PillOverlay {
     PillOverlay(Context appContext) {
         this.appContext = appContext;
         this.displayManager = appContext.getSystemService(DisplayManager.class);
+        this.dataSource = new FaceDataSource(appContext, main, this::onData);
     }
 
     void start() {
@@ -43,7 +46,17 @@ final class PillOverlay {
             return;
         }
         displayManager.registerDisplayListener(listener, main);
+        try {
+            dataSource.start();
+        } catch (RuntimeException e) {
+            Log.e(TAG, "data source failed", e);
+        }
         refresh();
+    }
+
+    private void onData(FaceData data) {
+        latest = data;
+        if (view != null) view.setData(data);
     }
 
     private Display findCover() {
@@ -96,6 +109,7 @@ final class PillOverlay {
         // （mGlobalScale=0.8，2026-11-28），整条药丸会缩到左侧核心区里。
 
         PillView next = new PillView(windowContext);
+        if (latest != null) next.setData(latest);
         wm.addView(next, p);
         windowManager = wm;
         view = next;

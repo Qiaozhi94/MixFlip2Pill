@@ -25,6 +25,22 @@ final class CoverGeometry {
     static final float AXIS_X = 1009f;
     static final float PILL_RADIUS = 182f;
     static final float PILL_STROKE = 7f;
+    /** 两颗镜头之间的中线 y（左中文字和竖条三角的中心）。 */
+    static final float WAIST_Y = (TOP_LENS_Y + BOTTOM_LENS_Y) / 2f;
+
+    /** 竖条三角：每边根数、最靠中间一根离中心线的距离、间距、宽度；上下端离开孔 12 px。 */
+    static final int BARS_PER_SIDE = 8;
+    static final float BAR_FIRST_DX = 46f;
+    static final float BAR_SPACING = 15f;
+    static final float BAR_WIDTH = 8f;
+    static final float BAR_BOUND_RADIUS = LENS_RADIUS + 12f;
+
+    /** 三处文字：字号（档位 31 × 1.3）、两角弧形字的中心半径（药丸线外 10 px）、最大宽度。 */
+    static final float TEXT_SIZE = 40f;
+    static final float TEXT_RADIUS = PILL_RADIUS + 10f;
+    static final float TOP_LEFT_MAX_WIDTH = 150f;
+    static final float MIDDLE_LEFT_MAX_WIDTH = 150f;
+    static final float BOTTOM_LEFT_MAX_WIDTH = 130f;
 
     /** 悬浮窗覆盖的区域：药丸外留出余量，避免描边被窗口边界裁掉。 */
     static final int WINDOW_LEFT = 810;

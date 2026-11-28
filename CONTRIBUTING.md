@@ -14,7 +14,7 @@
 ## 构建与验证
 
 - 需要 JDK 17–21 和 Android SDK（platform 36、build-tools 36.0.0），在 `local.properties` 里写 `sdk.dir=...`。
-- 唯一的本地验证入口：`tools/verify.sh`（目前是编译调试版 APK）。CI 也只调用这个脚本。
+- 唯一的本地验证入口：`tools/verify.sh`（编译调试版 APK + JVM 单元测试）。CI 也只调用这个脚本。
 - 调试版 APK：`app/build/outputs/apk/debug/app-debug.apk`。
 
 ## 安全
