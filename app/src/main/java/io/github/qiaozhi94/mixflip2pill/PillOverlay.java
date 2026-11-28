@@ -1,0 +1,118 @@
+package io.github.qiaozhi94.mixflip2pill;
+
+import android.content.Context;
+import android.graphics.PixelFormat;
+import android.hardware.display.DisplayManager;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.Log;
+import android.view.Display;
+import android.view.Gravity;
+import android.view.Surface;
+import android.view.WindowManager;
+
+/**
+ * 在系统界面进程里管理外屏上的药丸悬浮窗：外屏点亮且正握时显示，其余情况移除。
+ * 窗口只显示、不接收触摸，不影响下拉通知等手势。
+ */
+final class PillOverlay {
+    private static final String TAG = "MF2P.Overlay";
+
+    private final Context appContext;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final DisplayManager displayManager;
+
+    private WindowManager windowManager;
+    private PillView view;
+    private int attachedDisplayId = Display.INVALID_DISPLAY;
+
+    private final DisplayManager.DisplayListener listener = new DisplayManager.DisplayListener() {
+        @Override public void onDisplayAdded(int displayId) { refresh(); }
+        @Override public void onDisplayRemoved(int displayId) { refresh(); }
+        @Override public void onDisplayChanged(int displayId) { refresh(); }
+    };
+
+    PillOverlay(Context appContext) {
+        this.appContext = appContext;
+        this.displayManager = appContext.getSystemService(DisplayManager.class);
+    }
+
+    void start() {
+        if (displayManager == null) {
+            Log.w(TAG, "DisplayManager unavailable");
+            return;
+        }
+        displayManager.registerDisplayListener(listener, main);
+        refresh();
+    }
+
+    private Display findCover() {
+        for (Display d : displayManager.getDisplays()) {
+            if (CoverGeometry.isCoverDisplay(d)) return d;
+        }
+        return null;
+    }
+
+    private void refresh() {
+        try {
+            Display cover = findCover();
+            boolean show = cover != null
+                    && cover.getState() == Display.STATE_ON
+                    && cover.getRotation() == Surface.ROTATION_0;
+            if (!show) {
+                detach();
+                return;
+            }
+            if (view != null && attachedDisplayId == cover.getDisplayId()) return;
+            detach();
+            attach(cover);
+        } catch (RuntimeException e) {
+            Log.e(TAG, "refresh failed", e);
+            detach();
+        }
+    }
+
+    private void attach(Display cover) {
+        Context windowContext = appContext.createDisplayContext(cover)
+                .createWindowContext(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, null);
+        WindowManager wm = windowContext.getSystemService(WindowManager.class);
+        if (wm == null) return;
+
+        WindowManager.LayoutParams p = new WindowManager.LayoutParams(
+                CoverGeometry.WINDOW_RIGHT - CoverGeometry.WINDOW_LEFT,
+                CoverGeometry.WINDOW_BOTTOM - CoverGeometry.WINDOW_TOP,
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                        | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+                        | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                PixelFormat.TRANSLUCENT);
+        p.gravity = Gravity.TOP | Gravity.LEFT;
+        p.x = CoverGeometry.WINDOW_LEFT;
+        p.y = CoverGeometry.WINDOW_TOP;
+        // 镜头所在的整块都被系统声明为挖孔，必须允许画进挖孔区
+        p.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
+        p.setFitInsetsTypes(0);
+        // 不要加 FLAG_LAYOUT_NO_LIMITS：实测 HyperOS 会给带这个标志的外屏悬浮窗套 0.8× 缩放兼容
+        // （mGlobalScale=0.8，2026-11-28），整条药丸会缩到左侧核心区里。
+
+        PillView next = new PillView(windowContext);
+        wm.addView(next, p);
+        windowManager = wm;
+        view = next;
+        attachedDisplayId = cover.getDisplayId();
+        Log.i(TAG, "attached to display " + attachedDisplayId);
+    }
+
+    private void detach() {
+        if (view == null) return;
+        try {
+            windowManager.removeViewImmediate(view);
+        } catch (RuntimeException ignored) {
+            // 窗口可能已随显示器一起被系统移除
+        }
+        Log.i(TAG, "detached from display " + attachedDisplayId);
+        view = null;
+        windowManager = null;
+        attachedDisplayId = Display.INVALID_DISPLAY;
+    }
+}

@@ -13,7 +13,9 @@
 
 ## 构建与验证
 
-代码尚未开始编写；加入 Gradle 工程后，本节会写明唯一的本地验证命令，CI 调用同一个命令。
+- 需要 JDK 17–21 和 Android SDK（platform 36、build-tools 36.0.0），在 `local.properties` 里写 `sdk.dir=...`。
+- 唯一的本地验证入口：`tools/verify.sh`（目前是编译调试版 APK）。CI 也只调用这个脚本。
+- 调试版 APK：`app/build/outputs/apk/debug/app-debug.apk`。
 
 ## 安全
 
