@@ -155,7 +155,7 @@ tr:last-child td{border-bottom:none}
   <header>
     <span class="eyebrow">MIX Flip 2 · bixi · 外屏 1208 × 1392 px @ 520 dpi · 定稿：药丸环绕</span>
     <h1>外屏右列：原生卡片 + 药丸环</h1>
-    <p class="lede">两颗镜头按实测尺寸画（圆心 (1016, 826) / (1018, 1196)，金属圈半径约 165）。摄像头上方是系统原生卡片（内容由系统决定，模组只调高度）。<b>字只放在左边三处</b>：<b>左上</b>、<b>左下</b>沿药丸弧排在两颗镜头的左上角和左下角，线在字处断开，分别越过顶部、绕过底部到右中；<b>左中</b>竖排在两镜头之间，对应尖对尖的两个竖条三角（亮几根表示数值）。右边不放字。默认：左上 09:41（今日已过）、左中 82%（电量，两侧三角对称）、左下 8432（步数目标）。</p>
+    <p class="lede">两颗镜头按实测尺寸画（圆心 (1016, 826) / (1018, 1196)，金属圈半径约 165）。摄像头上方是系统原生卡片（内容由系统决定，模组只调高度）。<b>字只放在左边三处</b>：<b>左上</b>、<b>左下</b>沿药丸弧排在两颗镜头的左上角和左下角，线在字处断开，分别越过顶部、绕过底部到右中；<b>左中</b>竖排在两镜头之间，对应尖对尖的两个竖条三角——两个三角合起来是一条 0–100% 的刻度（左外 0%、中间 50%、右外 100%）。右边不放字。默认：左上 09:41（今日已过）、左中 82%（电量）、左下 8432（步数目标）。</p>
   </header>
 
   <section class="full">
@@ -205,8 +205,8 @@ tr:last-child td{border-bottom:none}
       </ul></div>
       <div><h3>三处文字 + 两个三角</h3><ul>
         <li>左上、左下：沿弧排在上镜头左上 45°、下镜头左下 45° 的位置，字中心半径 187（药丸线外 10 px），字里侧离镜头金属圈约 8 px；线在字处断开，左上的线顺时针越过顶部到右中，左下的线逆时针绕过底部到右中。</li>
-        <li>左中：竖排在左直边 y 1011（字宽约 29 px，在 x 810 与三角竖条之间），对应两镜头之间的两个竖条三角；右三角默认对称跟随。</li>
-        <li>三处字同大：档位 × 1.3（默认 40 px ≈ 2.2 mm）。两个三角每边 10 根竖条（间距 15.1 px，最外一根离左中的字约 13 px），亮几根表示数值，默认从外往里亮；电量 ≤20% 橙、≤10% 红。</li>
+        <li>左中：竖排在左直边 y 1011（字宽约 29 px，在 x 810 与三角竖条之间），对应两镜头之间的两个竖条三角。</li>
+        <li>三处字同大：档位 × 1.3（默认 40 px ≈ 2.2 mm）。两个三角合成一条刻度：左边最外侧 0%、两个尖相接处 50%（小点标记）、右边最外侧 100%；共 20 根竖条（每边 10 根，间距 15.1 px），每根 5%，从左往右点亮；电量 ≤20% 橙、≤10% 红。</li>
       </ul></div>
       <div><h3>字号</h3><ul>
         <li>基准：Apple Watch 45 mm 角落文字 12 pt（HIG），326 ppi @2x → 24 px ≈ 1.87 mm。</li>
@@ -456,8 +456,8 @@ tr:last-child td{border-bottom:none}
     ['batt','电量',()=>({f:BATT[pv.batt].lv,label:Math.round(BATT[pv.batt].lv*100)+'%',role:'batt'})],
     ['day','今日已过（显示时间）',()=>({f:(9+41/60)/24,label:'09:41',role:'time'})],
     ['steps','步数目标',()=>({f:.84,label:'8432',role:'steps'})],
-    ['alarm','闹钟倒计时（每根 1 小时）',()=>({f:(2+49/60)/BAR_N,label:'12:30',role:'alarm'})],
-    ['event','日程倒计时（每根 1 小时）',()=>({f:(4+19/60)/BAR_N,label:'14:00',role:'event'})],
+    ['alarm','闹钟倒计时（每根 1 小时，最多 20 小时）',()=>({f:(2+49/60)/(2*BAR_N),label:'12:30',role:'alarm'})],
+    ['event','日程倒计时（每根 1 小时，最多 20 小时）',()=>({f:(4+19/60)/(2*BAR_N),label:'14:00',role:'event'})],
     ['screen','屏幕使用 / 限额',()=>({f:2.17/4,label:'2h10m',role:'screen'})],
     ['timer','计时器剩余',()=>({f:.62,label:'4:32',role:'timer'})],
     ['signal','信号强度',()=>({f:.75,label:'5G',role:'signal'})],
@@ -468,21 +468,24 @@ tr:last-child td{border-bottom:none}
   // 两个半环能表示的内容：沿用缺口目录里各项的线
   const RCAT2=GCAT.filter(c=>c[0]==='none'||c[3]());
   const BREAK_FS=()=>Math.round(FS*.8);
-  function pocket(side,item,cfg){
+  // 两个三角合成一条刻度：左边最外侧 = 0%，两个尖相接的中间 = 50%，右边最外侧 = 100%；共 20 根，每根 5%
+  function bowtie(item){
     if(!item)return '';const v=item[2]();if(!v)return '';
-    const c=v.role==='batt'?col(battRole()):col(v.role);let out='';
-    barX(side).forEach((x,i)=>{const [y0,y1]=barSpan(x),len=y1-y0,mid=(y0+y1)/2,pad=Math.min(4,len/4);
-      const bc=v.cols?mix(v.cols[Math.min(v.cols.length-2,Math.floor(i/(BAR_N-1)*(v.cols.length-1)))],v.cols[Math.min(v.cols.length-1,Math.floor(i/(BAR_N-1)*(v.cols.length-1))+1)],(i/(BAR_N-1)*(v.cols.length-1))%1):c;
-      const line=(a,b,col_,op)=>`<line x1="${x}" y1="${a.toFixed(1)}" x2="${x}" y2="${b.toFixed(1)}" stroke="${col_}" stroke-width="8" stroke-linecap="round"${op!=null?` stroke-opacity="${op}"`:''}/>`;
-      const a=y0+pad+4,b=y1-pad-4;
-      out+=line(a,Math.max(a,b),bc,.16);
-      // 点亮顺序：默认从外往里（数值低时剩下外侧最高的几根，最显眼）；可选从尖往外
-      const k=(cfg.fill||'out')==='out'?BAR_N-1-i:i,lit=Math.max(0,Math.min(1,v.f*BAR_N-k));
-      if(v.cols){ if(Math.abs(i-v.f*(BAR_N-1))<.5) out+=line(a,Math.max(a,b),bc)+`<circle cx="${x}" cy="${mid}" r="7" fill="#fff"/>`; else out+=line(a,Math.max(a,b),bc,.55); }
-      else if(lit>0){const hl=(b-a)*lit/2;out+=line(mid-hl,mid+hl,bc);}
+    const c=v.role==='batt'?col(battRole()):col(v.role),N=2*BAR_N;let out='';
+    // 刻度位置 pos：0..9 = 左三角从外到尖，10..19 = 右三角从尖到外
+    const bars=[];barX(-1).forEach((x,i)=>bars.push({x,pos:BAR_N-1-i}));barX(1).forEach((x,i)=>bars.push({x,pos:BAR_N+i}));
+    bars.forEach(({x,pos})=>{const [y0,y1]=barSpan(x),mid=(y0+y1)/2,pad=Math.min(4,(y1-y0)/4),a=y0+pad+4,b=Math.max(a,y1-pad-4);
+      let bc=c;if(v.cols){const t=pos/(N-1)*(v.cols.length-1),j=Math.min(v.cols.length-2,Math.floor(t));bc=mix(v.cols[j],v.cols[j+1],t-j);}
+      const line=(p,q,cc,op)=>`<line x1="${x}" y1="${p.toFixed(1)}" x2="${x}" y2="${q.toFixed(1)}" stroke="${cc}" stroke-width="8" stroke-linecap="round"${op!=null?` stroke-opacity="${op}"`:''}/>`;
+      out+=line(a,b,bc,.16);
+      if(v.cols){ out+=line(a,b,bc,Math.abs(pos-v.f*(N-1))<.5?1:.55); if(Math.abs(pos-v.f*(N-1))<.5)out+=`<circle cx="${x}" cy="${mid}" r="7" fill="#fff"/>`; }
+      else{const lit=Math.max(0,Math.min(1,v.f*N-pos));if(lit>0){const hl=(b-a)*lit/2;out+=line(mid-hl,mid+hl,bc);}}
     });
+    // 50% 标记：两个尖之间的小点
+    out+=`<circle cx="${AX}" cy="${WY}" r="3" fill="${col('ink')}" fill-opacity=".55"/>`;
     return out;
   }
+
   function pillFace(cfg){
     let out='';const ink=col('ink');
     const path=(a,b,c,op,cap)=>{const lo=Math.min(a,b),hi=Math.max(a,b);if(hi-lo<1)return '';return `<path d="${pillSeg(lo,hi)}" fill="none" stroke="${c}"${op!=null?` stroke-opacity="${op}"`:''} stroke-width="7" stroke-linecap="${cap||'round'}"/>`;};
@@ -533,7 +536,7 @@ tr:last-child td{border-bottom:none}
     const lmT=lm?[P(lm.label,lm.role==='batt'?col(battRole()):col(lm.role))]:[];
     const [lmF,lmW]=fitTo(lmT,CF,150);const sLM=3*PQ+PD+(L2-WY),lmH=lmW?lmW/2+13:0;
     out+=path(sBLc+hBL,sLM-lmH,ink,.18)+path(sLM+lmH,sTLc-hTL,ink,.18);
-    out+=pocket(-1,lmItem,cfg)+pocket(1,cfg.WR==='mirror'?lmItem:pit('WR'),cfg);
+    out+=bowtie(lmItem);
     if(lmT.length){const q=lmT[0];out+=`<g transform="translate(${AX-PR} ${WY}) rotate(-90)"><text x="0" y="0" fill="${q.c}" font-size="${Math.round(lmF)}" font-weight="600" text-anchor="middle" dominant-baseline="central" ${FONT}>${q.t}</text></g>`;}
     if(luP.length)out+=arcAt(luP,luF,L1,cTL,true,RT);
     if(ldP.length)out+=arcAt(ldP,ldF,L2,cBL,false,RT);
@@ -551,11 +554,11 @@ tr:last-child td{border-bottom:none}
   }
 
   // ---- 配置与持久化 ----
-  const DEFAULT={fs:'a11',csize:'fill',smode:'empty',LU:'time',LM:'batt',LD:'steps',WR:'mirror',fill:'out'};
+  const DEFAULT={fs:'a11',csize:'fill',smode:'empty',LU:'time',LM:'batt',LD:'steps'};
   let cfg=Object.assign({},DEFAULT);
-  try{const v=JSON.parse(localStorage.getItem('flip2-pill-v16')||'null');if(v)cfg=Object.assign(cfg,v);}catch(e){}
+  try{const v=JSON.parse(localStorage.getItem('flip2-pill-v17')||'null');if(v)cfg=Object.assign(cfg,v);}catch(e){}
   try{const v=JSON.parse(localStorage.getItem('flip2-colors-v2')||'null');if(v&&v.dark&&v.light)colors=v;}catch(e){}
-  const save=()=>{try{localStorage.setItem('flip2-pill-v16',JSON.stringify(cfg));localStorage.setItem('flip2-colors-v2',JSON.stringify(colors));}catch(e){}};
+  const save=()=>{try{localStorage.setItem('flip2-pill-v17',JSON.stringify(cfg));localStorage.setItem('flip2-colors-v2',JSON.stringify(colors));}catch(e){}};
 
   function render(){
     uid=0;FS=(FSIZES.find(f=>f[0]===cfg.fs)||FSIZES[1])[2];
@@ -574,10 +577,9 @@ tr:last-child td{border-bottom:none}
     const pkeys=id=>{const it=PCAT.find(x=>x[0]===id);if(!it||id==='none'||id==='mirror')return [];return id==='batt'?BATT_ROLES:[{day:'time'}[id]||id];};
     h+=`<div class="lensbox"><h4>左侧三处文字</h4><p class="hint" style="margin:0">左上、左下的字沿药丸弧排在两颗镜头的左上角和左下角，线在字处断开：左上的线越过顶部到右中，左下的线绕过底部到右中。左中竖排在两镜头之间，对应两个三角竖条。三处字同大（默认 40 px）。点色块改颜色。</p>`;
     h+=`<div class="gaprow">${sel('LU','左上 · 上方长线',RCAT2)}${colorKeys(cfg.LU).length?`<div class="swrow">${colorKeys(cfg.LU).map(chip).join('')}</div>`:''}</div>`;
-    h+=`<div class="gaprow">${sel('LM','左中 · 三角竖条',PCAT)}${pkeys(cfg.LM).length?`<div class="swrow">${pkeys(cfg.LM).map(chip).join('')}</div>`:''}</div>`;
+    h+=`<div class="gaprow">${sel('LM','左中 · 两个三角（左 0% → 中 50% → 右 100%）',PCAT)}${pkeys(cfg.LM).length?`<div class="swrow">${pkeys(cfg.LM).map(chip).join('')}</div>`:''}</div>`;
     h+=`<div class="gaprow">${sel('LD','左下 · 下方长线',RCAT2)}${colorKeys(cfg.LD).length?`<div class="swrow">${colorKeys(cfg.LD).map(chip).join('')}</div>`:''}</div></div>`;
-    h+=`<div class="lensbox"><h4>右三角（不放字）</h4>${sel('WR','右三角',[['mirror','跟随左中（对称）'],...PCAT])}${pkeys(cfg.WR).length?`<div class="swrow">${pkeys(cfg.WR).map(chip).join('')}</div>`:''}
-      <div class="gaprow"><label><b>竖条点亮顺序</b></label>${seg('fill',[['out','从外往里'],['tip','从尖往外']])}</div></div>`;
+
     h+=`<div class="lensbox"><h4>卡片 · 只调高度</h4><p class="hint" style="margin:0">顶边固定在 y=65，卡片圆角（实测 65）和屏幕圆角在同一高度 y=130 开始转弯；圆角保持系统默认，卡片里显示什么由系统决定，模组不改。</p>${sel('csize','高度',CSIZES)}</div>`;
     h+=`<div class="lensbox"><h4>字号</h4><p class="hint" style="margin:0">腰窝大数字 = 档位 × 1.3（默认 40 px）；以 Apple Watch 45 mm 角落文字（12 pt ≈ 1.87 mm）为基准。</p>${sel('fs','缺口文字',FSIZES)}</div>`;
     const el=document.getElementById('cfg-grid');el.innerHTML=h;
@@ -627,7 +629,7 @@ tr:last-child td{border-bottom:none}
 
   // ---- 预览切换 ----
   document.querySelectorAll('.chips[data-pv] button').forEach(b=>b.addEventListener('click',()=>{pv[b.parentElement.dataset.pv]=b.dataset.v;refresh();}));
-  document.getElementById('cfg-reset').addEventListener('click',()=>openConfirm('全部恢复默认','左侧三处内容、右三角、各项颜色（深色、浅色两套）、卡片高度和字号都会回到默认。',()=>{cfg=Object.assign({},DEFAULT);colors={dark:{},light:{}};}));
+  document.getElementById('cfg-reset').addEventListener('click',()=>openConfirm('全部恢复默认','左侧三处内容、各项颜色（深色、浅色两套）、卡片高度和字号都会回到默认。',()=>{cfg=Object.assign({},DEFAULT);colors={dark:{},light:{}};}));
   function refresh(){
     document.querySelectorAll('.chips[data-pv] button').forEach(b=>b.classList.toggle('on',pv[b.parentElement.dataset.pv]===b.dataset.v));
     render();buildCfg();
