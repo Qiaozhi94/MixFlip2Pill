@@ -2,7 +2,7 @@
 
 小米 MIX Flip 2（代号 `bixi`）外屏增强的 LSPosed 模块：用一条**药丸形的线**把两颗后置镜头包起来，线条和两镜头之间的**竖条三角**组合显示时间、电量、步数等内容；同时提供外屏应用全屏去留白与输入法适配。
 
-> **状态：设计已定稿，尚未开始编码。** 现在仓库里只有设计规格、实测数据和路线图，还没有可安装的 APK。
+> **状态：开发中（v0.2.0）。** 已完成外屏药丸（时间、电量、日期）和设置页；全屏去留白、输入法等功能按 [路线图](docs/roadmap.md) 分批开发，设置页里未完成的项会变淡并标注批次。
 
 ## 长什么样
 
@@ -19,9 +19,16 @@
 | --- | --- |
 | 机型 | Xiaomi MIX Flip 2（`bixi`，2505APX7BC） |
 | 系统 | HyperOS 4 |
-| 框架 | 已 Root，LSPosed 支持 libxposed API 102 |
+| 框架 | 已 Root，LSPosed 支持 libxposed API 101 |
 
 其他机型或系统版本不会安装任何 Hook。模块会 Hook 系统界面和外屏桌面，刷机或修改系统有风险，请先备份。
+
+## 安装
+
+1. 用 `tools/verify.sh` 构建（暂未发布 Release），APK 在 `app/build/outputs/apk/debug/`。
+2. 小米系统直接安装会报 `INSTALL_FAILED_USER_RESTRICTED`，可用 root 安装：`adb push app-debug.apk /data/local/tmp/ && adb shell su -c "pm install -r --user 0 /data/local/tmp/app-debug.apk"`。
+3. 在 LSPosed 管理器里启用模块，作用域勾选「系统界面」（列表里需打开「显示系统应用」），然后重启系统界面。
+4. 打开 MixFlip2Pill 设置页（需在内屏打开），在「界面 → 药丸与文字」里改内容和颜色。
 
 ## 文档
 
