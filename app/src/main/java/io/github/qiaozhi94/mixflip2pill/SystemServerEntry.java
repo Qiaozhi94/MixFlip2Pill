@@ -29,6 +29,7 @@ public final class SystemServerEntry extends XposedModule {
     private volatile boolean topGap = Features.COVER_TOP_GAP_DEFAULT;
     private volatile boolean imeAvoidLens = Features.IME_AVOID_LENS_DEFAULT;
     private volatile boolean imeFillBand = Features.IME_FILL_BAND_DEFAULT;
+    private volatile boolean imeKeep = Features.COVER_IME_KEEP_DEFAULT;
     private SharedPreferences prefs;
     // 远程配置只持有监听器的弱引用
     private final SharedPreferences.OnSharedPreferenceChangeListener prefsListener = (sp, key) -> reload();
@@ -85,6 +86,7 @@ public final class SystemServerEntry extends XposedModule {
         } catch (Throwable t) {
             log(Log.ERROR, TAG, "cover ime area hook failed", t);
         }
+        new CoverImeKeep(this, () -> imeKeep).install(loader);
     }
 
     private synchronized void onSystemReady(ClassLoader loader) {
@@ -161,7 +163,8 @@ public final class SystemServerEntry extends XposedModule {
         topGap = Features.coverTopGap(prefs);
         imeAvoidLens = Features.imeAvoidLens(prefs);
         imeFillBand = Features.imeFillBand(prefs);
+        imeKeep = Features.coverImeKeep(prefs);
         log(Log.INFO, TAG, "allowAllCoverApps=" + allowAll + " coverFullscreen=" + fullscreen + " coverTopGap=" + topGap
-                + " imeAvoidLens=" + imeAvoidLens + " imeFillBand=" + imeFillBand);
+                + " imeAvoidLens=" + imeAvoidLens + " imeFillBand=" + imeFillBand + " imeKeep=" + imeKeep);
     }
 }

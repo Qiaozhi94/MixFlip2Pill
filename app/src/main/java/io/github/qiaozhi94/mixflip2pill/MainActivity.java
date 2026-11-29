@@ -453,7 +453,8 @@ public final class MainActivity extends Activity {
                 featureToggle(Features.IME_FILL_BAND, Features.IME_FILL_BAND_DEFAULT)));
         g.addView(ui.row(Icons.Kind.KEYBOARD, "外屏键盘参数微调", "缩放 · 高度上限 664 px · 镜头避让", B1, ui.pillButton("选择", null)));
         g.addView(ui.row(Icons.Kind.CARD, "键盘弹出时隐藏卡片", "键盘与卡片重叠时自动隐藏，收起后恢复", B1, ui.toggle(false)));
-        g.addView(ui.row(Icons.Kind.KEYBOARD, "第三方输入法适配", "微信输入法、Gboard、百度、讯飞等在外屏可用，并绕过系统强制切回搜狗", B3, ui.toggle(false)));
+        g.addView(ui.row(Icons.Kind.KEYBOARD, "第三方输入法适配", "合上时不再强制切回系统搜狗，外屏继续用你选的输入法（如谷歌键盘）", null,
+                featureToggle(Features.COVER_IME_KEEP, Features.COVER_IME_KEEP_DEFAULT)));
         ui.finishGroup(g);
         page.addView(g);
     }

@@ -27,6 +27,10 @@ final class Features {
     static final String IME_FILL_BAND = "feature.imeFillBand";
     static final boolean IME_FILL_BAND_DEFAULT = true;
 
+    /** 第三方输入法适配：合上时不再强制切回系统搜狗，保留用户选的输入法。 */
+    static final String COVER_IME_KEEP = "feature.coverImeKeep";
+    static final boolean COVER_IME_KEEP_DEFAULT = true;
+
     private Features() {}
 
     static boolean allowAllCoverApps(SharedPreferences p) {
@@ -52,5 +56,9 @@ final class Features {
 
     static boolean imeFillBand(SharedPreferences p) {
         return p == null ? IME_FILL_BAND_DEFAULT : p.getBoolean(IME_FILL_BAND, IME_FILL_BAND_DEFAULT);
+    }
+
+    static boolean coverImeKeep(SharedPreferences p) {
+        return p == null ? COVER_IME_KEEP_DEFAULT : p.getBoolean(COVER_IME_KEEP, COVER_IME_KEEP_DEFAULT);
     }
 }
