@@ -36,6 +36,9 @@ import java.util.List;
  */
 public final class MainActivity extends Activity {
     private static final String SYSTEMUI = "com.android.systemui";
+    /** LSPosed 里系统框架（system_server）的作用域名。 */
+    private static final String SYSTEM = "system";
+    private static final List<String> REQUIRED_SCOPE = List.of(SYSTEMUI, SYSTEM);
     private static final String GITHUB = "https://github.com/Qiaozhi94/MixFlip2Pill";
     private static final String B1 = "第一批", B2 = "第二批", B3 = "第三批", B4 = "第四批";
     private static final String[] TAB_NAMES = {"首页", "界面", "功能", "兼容"};
@@ -181,11 +184,14 @@ public final class MainActivity extends Activity {
             return;
         }
         try {
-            s.requestScope(List.of(SYSTEMUI), new XposedService.OnScopeEventListener() {
+            List<String> missing = new ArrayList<>(REQUIRED_SCOPE);
+            missing.removeAll(scope());
+            if (missing.isEmpty()) missing = REQUIRED_SCOPE;
+            s.requestScope(missing, new XposedService.OnScopeEventListener() {
                 @Override
                 public void onScopeRequestApproved(List<String> approved) {
                     main.post(() -> {
-                        toast("已加入作用域，重启系统界面后生效");
+                        toast("已加入作用域，重启手机后生效");
                         render();
                     });
                 }
@@ -299,7 +305,7 @@ public final class MainActivity extends Activity {
         page.addView(ui.header("MixFlip2Pill", "小米 MIX Flip 2 · HyperOS 外屏增强", badge()));
         XposedService s = service();
         List<String> scope = scope();
-        boolean scoped = scope.contains(SYSTEMUI);
+        boolean scoped = scope.containsAll(REQUIRED_SCOPE);
         PillConfig c = config();
 
         LinearLayout hero = new LinearLayout(this);
@@ -317,9 +323,9 @@ public final class MainActivity extends Activity {
         TextView metaView = ui.text(meta, 14, ui.sub, false);
         metaView.setPadding(0, ui.dp(6), 0, 0);
         info.addView(metaView);
-        String desc = s == null ? "在 LSPosed 管理器里启用本模块，并勾选「系统界面」作用域。"
+        String desc = s == null ? "在 LSPosed 管理器里启用本模块，并勾选「系统界面」「系统框架」作用域。"
                 : scoped ? "外屏药丸已生效，改设置后外屏立即刷新。"
-                : "需要「系统界面」作用域才能在外屏显示药丸。";
+                : "需要「系统界面」和「系统框架」两个作用域。";
         TextView descView = ui.text(desc, 14, ui.sub, false);
         descView.setPadding(0, ui.dp(10), ui.dp(8), 0);
         info.addView(descView);
@@ -341,7 +347,7 @@ public final class MainActivity extends Activity {
         fix.setGravity(Gravity.CENTER);
         fix.setPadding(ui.dp(16), ui.dp(13), ui.dp(16), ui.dp(13));
         fix.setOnClickListener(v -> {
-            if (scoped) toast("「系统界面」已在作用域内");
+            if (scoped) toast("「系统界面」「系统框架」都已在作用域内");
             else requestScope();
         });
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
@@ -426,7 +432,8 @@ public final class MainActivity extends Activity {
 
         page.addView(ui.section("应用与通知限制解除"));
         g = ui.group();
-        g.addView(ui.row(Icons.Kind.GRID, "外屏打开所有应用", "解除「展开内屏继续操作」限制，设置等应用也可直接在外屏打开", B1, ui.toggle(false)));
+        g.addView(ui.row(Icons.Kind.GRID, "外屏打开所有应用", "解除「展开到内屏继续操作」限制，设置等应用可直接在外屏打开；需「系统框架」作用域",
+                null, featureToggle(Features.ALLOW_ALL_COVER_APPS, Features.ALLOW_ALL_COVER_APPS_DEFAULT)));
         g.addView(ui.row(Icons.Kind.DOC, "外屏通知直接打开", "点击通知不再弹「在内屏查看」，直接在外屏打开对应应用", B1, ui.toggle(false)));
         ui.finishGroup(g);
         page.addView(g);
@@ -455,7 +462,7 @@ public final class MainActivity extends Activity {
     private void buildCompat(LinearLayout page) {
         page.addView(ui.header("兼容", "作用域维护、系统恢复与关于", badge()));
         List<String> scope = scope();
-        boolean scoped = scope.contains(SYSTEMUI);
+        boolean scoped = scope.containsAll(REQUIRED_SCOPE);
 
         page.addView(ui.section("分应用外屏规则"));
         LinearLayout g = ui.group();
@@ -499,6 +506,20 @@ public final class MainActivity extends Activity {
         g.addView(ui.row(Icons.Kind.DOC, "开源许可", "GNU General Public License v3.0 (GPL-3.0)", null, null));
         ui.finishGroup(g);
         page.addView(g);
+    }
+
+    /** 绑定到远程配置的开关：改动立即写入，系统服务端监听后生效。 */
+    private android.widget.Switch featureToggle(String key, boolean def) {
+        android.widget.Switch s = ui.toggle(prefs().getBoolean(key, def));
+        if (service() == null) {
+            // 没连上框架时写进去的只是本地存储，系统端收不到；不让改，免得看起来生效了
+            s.setEnabled(false);
+            s.setAlpha(0.45f);
+            s.setOnClickListener(null);
+            return s;
+        }
+        s.setOnCheckedChangeListener((v, on) -> prefs().edit().putBoolean(key, on).apply());
+        return s;
     }
 
     private void resetAll() {
@@ -549,7 +570,8 @@ public final class MainActivity extends Activity {
         side.setOrientation(LinearLayout.VERTICAL);
         side.setPadding(ui.dp(16), 0, 0, 0);
         side.addView(ui.text("预览", 17, ui.title, true));
-        TextView hint = ui.text("实时数据；外屏上的药丸同步刷新。", 13, ui.sub, false);
+        TextView hint = ui.text(service() == null ? "框架未连接：这里的修改只影响预览，不会同步到外屏。"
+                : "实时数据；外屏上的药丸同步刷新。", 13, service() == null ? ui.warn : ui.sub, false);
         hint.setPadding(0, ui.dp(4), 0, ui.dp(12));
         side.addView(hint);
         side.addView(ui.segmented(new String[]{"深色壁纸", "浅色壁纸"}, light ? 1 : 0, i -> {

@@ -1,0 +1,122 @@
+package io.github.qiaozhi94.mixflip2pill;
+
+import android.content.SharedPreferences;
+import android.os.Build;
+import android.util.Log;
+import io.github.libxposed.api.XposedModule;
+import io.github.libxposed.api.XposedModuleInterface.PackageReadyParam;
+import io.github.libxposed.api.XposedModuleInterface.SystemServerStartingParam;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * 系统服务（system_server）入口：解除外屏「展开到内屏继续操作」拦截。
+ *
+ * <p>HyperOS 的拦截判断在 {@code AppContinuityRouterImpl}（{@code miui-appcompat.appcontinuity.jar}，
+ * 由 services.jar 运行时加载，不在启动类路径上）的 {@code isInterceptList} 与
+ * {@code isAppBlockedOnFoldOuter}。系统就绪后经 {@code AppContinuityRouterStub.get()} 拿到实现类再 Hook。
+ *
+ * <p>日志写进 LSPosed 的模块日志（system_server 的 logcat 缓冲区很小，开机日志很快被冲掉）。
+ */
+public final class SystemServerEntry extends XposedModule {
+    private static final String TAG = "MF2P.System";
+    private static final String[] BLOCK_METHODS = {"isInterceptList", "isAppBlockedOnFoldOuter"};
+
+    private volatile boolean allowAll = Features.ALLOW_ALL_COVER_APPS_DEFAULT;
+    private SharedPreferences prefs;
+    // 远程配置只持有监听器的弱引用
+    private final SharedPreferences.OnSharedPreferenceChangeListener prefsListener = (sp, key) -> reload();
+    private boolean continuityHooked;
+    private boolean installed;
+    /** 每个「方法 + 包名」只记一次放行日志，供真机核对功能是否生效。 */
+    private final Set<String> loggedUnblocks = ConcurrentHashMap.newKeySet();
+    private Field recordPackage;
+
+    @Override
+    public void onSystemServerStarting(SystemServerStartingParam param) {
+        install(param.getClassLoader(), "onSystemServerStarting");
+    }
+
+    /** 部分框架不回调 onSystemServerStarting，而是把系统服务当作包名 android / system 回调。 */
+    @Override
+    public void onPackageReady(PackageReadyParam param) {
+        String pkg = param.getPackageName();
+        if (param.isFirstPackage() && ("android".equals(pkg) || "system".equals(pkg))
+                && "system_server".equals(android.app.Application.getProcessName())) {
+            install(param.getClassLoader(), "onPackageReady(" + pkg + ")");
+        }
+    }
+
+    private synchronized void install(ClassLoader loader, String via) {
+        if (installed) return;
+        installed = true;
+        log(Log.INFO, TAG, "system server entry via " + via);
+        Log.i(TAG, "system server entry via " + via);
+        if (!"bixi".equals(Build.DEVICE)) {
+            log(Log.WARN, TAG, "unsupported device " + Build.DEVICE + ", no hooks installed");
+            return;
+        }
+        try {
+            Class<?> atms = loader.loadClass("com.android.server.wm.ActivityTaskManagerService");
+            Method ready = atms.getDeclaredMethod("onSystemReady");
+            hook(ready).intercept(chain -> {
+                Object result = chain.proceed();
+                onSystemReady(loader);
+                return result;
+            });
+            log(Log.INFO, TAG, "waiting for system ready");
+        } catch (Throwable t) {
+            log(Log.ERROR, TAG, "system ready hook failed", t);
+        }
+    }
+
+    private synchronized void onSystemReady(ClassLoader loader) {
+        if (continuityHooked) return;
+        continuityHooked = true;
+        try {
+            prefs = getRemotePreferences(PillConfig.GROUP);
+            prefs.registerOnSharedPreferenceChangeListener(prefsListener);
+        } catch (Throwable t) {
+            log(Log.ERROR, TAG, "remote preferences unavailable, using defaults", t);
+        }
+        reload();
+        try {
+            Class<?> stub = loader.loadClass("com.android.server.wm.AppContinuityRouterStub");
+            Class<?> activityRecord = loader.loadClass("com.android.server.wm.ActivityRecord");
+            Object impl = stub.getMethod("get").invoke(null);
+            if (impl == null) {
+                log(Log.WARN, TAG, "AppContinuityRouterStub.get() returned null");
+                return;
+            }
+            recordPackage = activityRecord.getField("packageName");
+            for (String name : BLOCK_METHODS) {
+                Method m = impl.getClass().getDeclaredMethod(name, activityRecord);
+                hook(m).intercept(chain -> {
+                    Object blocked = chain.proceed();
+                    if (!allowAll || !Boolean.TRUE.equals(blocked)) return blocked;
+                    noteUnblock(name, chain.getArg(0));
+                    return Boolean.FALSE;
+                });
+            }
+            log(Log.INFO, TAG, "cover app interception hooks installed on " + impl.getClass().getName());
+        } catch (Throwable t) {
+            log(Log.ERROR, TAG, "cover app interception hooks failed", t);
+        }
+    }
+
+    private void noteUnblock(String method, Object record) {
+        try {
+            String pkg = String.valueOf(recordPackage.get(record));
+            if (loggedUnblocks.add(method + "/" + pkg)) log(Log.INFO, TAG, "unblocked " + pkg + " (" + method + ")");
+        } catch (Throwable ignored) {
+            // 只是日志，取不到包名不影响放行
+        }
+    }
+
+    private void reload() {
+        allowAll = Features.allowAllCoverApps(prefs);
+        log(Log.INFO, TAG, "allowAllCoverApps=" + allowAll);
+    }
+}
