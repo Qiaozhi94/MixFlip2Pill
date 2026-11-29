@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">MixFlip2Pill</string>
-    <string name="app_description">MIX Flip 2 外屏：药丸线包住两颗镜头（开发中）</string>
+    <string name="app_description">MIX Flip 2 外屏增强：药丸线包住两颗镜头，显示时间、电量与日期</string>
 </resources>

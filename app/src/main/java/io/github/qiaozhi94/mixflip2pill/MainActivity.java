@@ -1,0 +1,794 @@
+package io.github.qiaozhi94.mixflip2pill;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.app.Dialog;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.widget.FrameLayout;
+import android.widget.GridLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+import android.window.OnBackInvokedCallback;
+import android.window.OnBackInvokedDispatcher;
+import io.github.libxposed.service.XposedService;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * 模块设置页。四个标签（首页 / 界面 / 功能 / 兼容）沿用 MixFlip2Cover 的结构；
+ * 尚未实现的功能也列出来，变淡并标注批次（见 docs/roadmap.md）。
+ */
+public final class MainActivity extends Activity {
+    private static final String SYSTEMUI = "com.android.systemui";
+    private static final String GITHUB = "https://github.com/Qiaozhi94/MixFlip2Pill";
+    private static final String B1 = "第一批", B2 = "第二批", B3 = "第三批", B4 = "第四批";
+    private static final String[] TAB_NAMES = {"首页", "界面", "功能", "兼容"};
+    private static final Icons.Kind[] TAB_ICONS = {Icons.Kind.HOME, Icons.Kind.PILL, Icons.Kind.SPARKLE, Icons.Kind.SHIELD};
+
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final Runnable serviceChanged = () -> main.post(this::render);
+    private final List<PillView> previews = new ArrayList<>();
+    private final OnBackInvokedCallback backFromSubpage = () -> {
+        subpage = false;
+        render();
+    };
+
+    private Ui ui;
+    private ScrollView scroll;
+    private LinearLayout nav;
+    private int tab;
+    private boolean subpage;
+    private boolean backRegistered;
+    private Boolean previewLight;
+    private FaceDataSource dataSource;
+    private FaceData face;
+
+    @Override
+    protected void onCreate(Bundle state) {
+        ui = new Ui(this);
+        setTheme(ui.dark ? android.R.style.Theme_Material_NoActionBar : android.R.style.Theme_Material_Light_NoActionBar);
+        super.onCreate(state);
+        if (state != null) {
+            tab = state.getInt("tab");
+            subpage = state.getBoolean("subpage");
+        }
+
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(ui.bg);
+        scroll = new ScrollView(this);
+        scroll.setClipToPadding(false);
+        root.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        nav = new LinearLayout(this);
+        nav.setBackgroundColor(ui.card);
+        nav.setPadding(0, ui.dp(8), 0, ui.dp(8));
+        root.addView(nav, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        // 目标 SDK 36 强制全面屏：内容画在系统栏下面，这里按系统栏高度留边
+        root.setOnApplyWindowInsetsListener((v, insets) -> {
+            android.graphics.Insets bars = insets.getInsets(WindowInsets.Type.systemBars());
+            v.setPadding(bars.left, bars.top, bars.right, 0);
+            nav.setPadding(0, ui.dp(8), 0, ui.dp(8) + bars.bottom);
+            return WindowInsets.CONSUMED;
+        });
+        setContentView(root);
+        WindowInsetsController c = getWindow().getInsetsController();
+        if (c != null && !ui.dark) {
+            int light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                    | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+            c.setSystemBarsAppearance(light, light);
+        }
+
+        dataSource = new FaceDataSource(this, main, data -> {
+            face = data;
+            for (PillView p : previews) p.setData(data);
+        });
+        App.addListener(serviceChanged);
+        render();
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        dataSource.start();
+    }
+
+    @Override
+    protected void onStop() {
+        dataSource.stop();
+        super.onStop();
+    }
+
+    @Override
+    protected void onDestroy() {
+        App.removeListener(serviceChanged);
+        super.onDestroy();
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        out.putInt("tab", tab);
+        out.putBoolean("subpage", subpage);
+    }
+
+    // ---------------------------------------------------------------- 状态
+
+    private XposedService service() {
+        return App.service();
+    }
+
+    /** 设置存在 LSPosed 远程配置里；框架未连接时退回本地存储，只影响预览。 */
+    private SharedPreferences prefs() {
+        XposedService s = service();
+        if (s != null) {
+            try {
+                return s.getRemotePreferences(PillConfig.GROUP);
+            } catch (RuntimeException ignored) {
+                // 服务刚断开，下面退回本地
+            }
+        }
+        return getSharedPreferences("pill_local", MODE_PRIVATE);
+    }
+
+    private PillConfig config() {
+        return PillConfig.fromMap(prefs().getAll());
+    }
+
+    private List<String> scope() {
+        XposedService s = service();
+        if (s == null) return List.of();
+        try {
+            return new ArrayList<>(s.getScope());
+        } catch (RuntimeException e) {
+            return List.of();
+        }
+    }
+
+    private String badge() {
+        return service() != null ? "框架就绪" : "未连接";
+    }
+
+    private String versionName() {
+        try {
+            var info = getPackageManager().getPackageInfo(getPackageName(), 0);
+            return info.versionName + " (" + info.getLongVersionCode() + ")";
+        } catch (Exception e) {
+            return "?";
+        }
+    }
+
+    private void requestScope() {
+        XposedService s = service();
+        if (s == null) {
+            toast("请先在 LSPosed 里启用本模块");
+            return;
+        }
+        try {
+            s.requestScope(List.of(SYSTEMUI), new XposedService.OnScopeEventListener() {
+                @Override
+                public void onScopeRequestApproved(List<String> approved) {
+                    main.post(() -> {
+                        toast("已加入作用域，重启系统界面后生效");
+                        render();
+                    });
+                }
+
+                @Override
+                public void onScopeRequestFailed(String message) {
+                    main.post(() -> toast("请求失败：" + message));
+                }
+            });
+        } catch (RuntimeException e) {
+            toast("请求失败：" + e.getMessage());
+        }
+    }
+
+    private void toast(String s) {
+        Toast.makeText(this, s, Toast.LENGTH_SHORT).show();
+    }
+
+    private void later(String batch) {
+        toast(batch + "开发中");
+    }
+
+    // ---------------------------------------------------------------- 页面
+
+    private void render() {
+        int y = scroll.getScrollY();
+        previews.clear();
+        LinearLayout page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
+        page.setPadding(0, 0, 0, ui.dp(24));
+        if (subpage) {
+            buildPillPage(page);
+        } else {
+            switch (tab) {
+                case 0 -> buildHome(page);
+                case 1 -> buildAppearance(page);
+                case 2 -> buildFeatures(page);
+                default -> buildCompat(page);
+            }
+        }
+        scroll.removeAllViews();
+        scroll.addView(page);
+        scroll.post(() -> scroll.scrollTo(0, y));
+        buildNav();
+        updateBack();
+        if (face != null) for (PillView p : previews) p.setData(face);
+    }
+
+    private void open(int newTab, boolean pill) {
+        boolean changed = newTab != tab || pill != subpage;
+        tab = newTab;
+        subpage = pill;
+        render();
+        if (changed) scroll.post(() -> scroll.scrollTo(0, 0));
+    }
+
+    private void updateBack() {
+        OnBackInvokedDispatcher d = getOnBackInvokedDispatcher();
+        if (subpage && !backRegistered) {
+            d.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, backFromSubpage);
+            backRegistered = true;
+        } else if (!subpage && backRegistered) {
+            d.unregisterOnBackInvokedCallback(backFromSubpage);
+            backRegistered = false;
+        }
+    }
+
+    private void buildNav() {
+        nav.removeAllViews();
+        for (int i = 0; i < TAB_NAMES.length; i++) {
+            final int idx = i;
+            boolean on = i == tab;
+            LinearLayout item = new LinearLayout(this);
+            item.setOrientation(LinearLayout.VERTICAL);
+            item.setGravity(Gravity.CENTER_HORIZONTAL);
+            ImageView icon = new ImageView(this);
+            icon.setImageDrawable(new Icons(TAB_ICONS[i], on ? ui.onBubble : ui.sub));
+            icon.setPadding(ui.dp(20), ui.dp(4), ui.dp(20), ui.dp(4));
+            if (on) icon.setBackground(Ui.round(ui.bubble, ui.dp(16)));
+            item.addView(icon, new LinearLayout.LayoutParams(ui.dp(64), ui.dp(32)));
+            TextView label = ui.text(TAB_NAMES[i], 12.5f, on ? ui.title : ui.sub, on);
+            label.setPadding(0, ui.dp(4), 0, 0);
+            label.setGravity(Gravity.CENTER_HORIZONTAL);
+            item.addView(label);
+            item.setOnClickListener(v -> open(idx, false));
+            nav.addView(item, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        }
+    }
+
+    private PillView preview(boolean light) {
+        PillView p = new PillView(this);
+        p.setPreview(true);
+        p.setConfig(config(), light);
+        previews.add(p);
+        return p;
+    }
+
+    private boolean defaultPreviewLight(PillConfig c) {
+        return c.wallpaper == PillConfig.Wallpaper.LIGHT;
+    }
+
+    private String pillSummary(PillConfig c) {
+        return "左上 " + Catalog.label(Catalog.CORNERS, c.topLeft.name())
+                + " · 左中 " + Catalog.label(Catalog.MIDDLES, c.middleLeft.name())
+                + " · 左下 " + Catalog.label(Catalog.CORNERS, c.bottomLeft.name());
+    }
+
+    // ---- 首页
+
+    private void buildHome(LinearLayout page) {
+        page.addView(ui.header("MixFlip2Pill", "小米 MIX Flip 2 · HyperOS 外屏增强", badge()));
+        XposedService s = service();
+        List<String> scope = scope();
+        boolean scoped = scope.contains(SYSTEMUI);
+        PillConfig c = config();
+
+        LinearLayout hero = new LinearLayout(this);
+        hero.setOrientation(LinearLayout.VERTICAL);
+        hero.setBackground(Ui.round(ui.hero, ui.dp(28)));
+        hero.setPadding(ui.dp(20), ui.dp(20), ui.dp(20), ui.dp(20));
+        LinearLayout top = new LinearLayout(this);
+        LinearLayout info = new LinearLayout(this);
+        info.setOrientation(LinearLayout.VERTICAL);
+        String status = s == null ? "框架未连接" : scoped ? "运行正常" : "缺少作用域";
+        info.addView(ui.text(status, 26, s != null && scoped ? ui.title : ui.warn, true));
+        String meta = "v" + versionName() + " · "
+                + (s == null ? "LSPosed 未启用本模块" : s.getFrameworkName() + " " + s.getFrameworkVersion())
+                + " · " + scope.size() + " 个作用域";
+        TextView metaView = ui.text(meta, 14, ui.sub, false);
+        metaView.setPadding(0, ui.dp(6), 0, 0);
+        info.addView(metaView);
+        String desc = s == null ? "在 LSPosed 管理器里启用本模块，并勾选「系统界面」作用域。"
+                : scoped ? "外屏药丸已生效，改设置后外屏立即刷新。"
+                : "需要「系统界面」作用域才能在外屏显示药丸。";
+        TextView descView = ui.text(desc, 14, ui.sub, false);
+        descView.setPadding(0, ui.dp(10), ui.dp(8), 0);
+        info.addView(descView);
+        top.addView(info, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        FrameLayout pv = new FrameLayout(this);
+        pv.setBackground(Ui.round(ui.card, ui.dp(14)));
+        pv.setPadding(ui.dp(4), ui.dp(4), ui.dp(4), ui.dp(4));
+        pv.addView(preview(defaultPreviewLight(c)), new FrameLayout.LayoutParams(ui.dp(64), ViewGroup.LayoutParams.WRAP_CONTENT));
+        top.addView(pv);
+        hero.addView(top);
+
+        LinearLayout buttons = new LinearLayout(this);
+        buttons.setPadding(0, ui.dp(18), 0, 0);
+        TextView fullscreen = ui.primaryButton("✦ 一键全屏", v -> later(B1));
+        fullscreen.setAlpha(0.5f);
+        buttons.addView(fullscreen, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        TextView fix = ui.text(scoped ? "作用域已齐全" : "补齐作用域", 15, ui.onBubble, true);
+        fix.setBackground(Ui.round(ui.card, ui.dp(26)));
+        fix.setGravity(Gravity.CENTER);
+        fix.setPadding(ui.dp(16), ui.dp(13), ui.dp(16), ui.dp(13));
+        fix.setOnClickListener(v -> {
+            if (scoped) toast("「系统界面」已在作用域内");
+            else requestScope();
+        });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+        lp.leftMargin = ui.dp(10);
+        buttons.addView(fix, lp);
+        hero.addView(buttons);
+        LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        hlp.setMargins(ui.dp(14), ui.dp(4), ui.dp(14), 0);
+        page.addView(hero, hlp);
+
+        page.addView(ui.section("模块状态总览"));
+        LinearLayout g = ui.group();
+        g.addView(ui.row(Icons.Kind.PILL, "药丸与文字", pillSummary(c), null, ui.pillButton("前往", v -> open(1, true))));
+        g.addView(ui.row(Icons.Kind.FULLSCREEN, "全屏与功能增强", "全屏去留白 · 应用与通知直开 · 合盖续屏（开发中）", null,
+                ui.pillButton("前往", v -> open(2, false))));
+        g.addView(ui.row(Icons.Kind.KEYBOARD, "输入法", "正握避开镜头 · 倒置铺满镜头下方（开发中）", null,
+                ui.pillButton("前往", v -> open(2, false))));
+        g.addView(ui.row(Icons.Kind.GRID, "小组件固定常用应用", "点击选择最多 4 个常用程序", B3,
+                ui.pillButton("选择", null)));
+        g.addView(ui.row(Icons.Kind.SHIELD, "作用域与系统维护", "当前共启用 " + scope.size() + " 个作用域", null,
+                ui.pillButton("管理", v -> open(3, false))));
+        ui.finishGroup(g);
+        page.addView(g);
+    }
+
+    // ---- 界面
+
+    private void buildAppearance(LinearLayout page) {
+        page.addView(ui.header("界面", "药丸、卡片与桌面样式", badge()));
+        PillConfig c = config();
+
+        page.addView(ui.section("药丸"));
+        LinearLayout g = ui.group();
+        g.addView(ui.row(Icons.Kind.PILL, "药丸与文字", pillSummary(c), null, ui.pillButton("前往", v -> open(1, true))));
+        g.addView(ui.row(Icons.Kind.SPARKLE, "单击 / 长按药丸动作", "无（仅展示状态）", B4, ui.pillButton("选择", null)));
+        g.addView(ui.row(Icons.Kind.ROTATE, "防烧屏微移", "静态的线和字定期移动 1–2 px", B2, ui.toggle(false)));
+        ui.finishGroup(g);
+        page.addView(g);
+
+        page.addView(ui.section("卡片与桌面"));
+        g = ui.group();
+        g.addView(ui.row(Icons.Kind.CARD, "卡片高度", "填满 545 · 方形 356；只改高度，不动卡片内容", B2, ui.pillButton("选择", null)));
+        g.addView(ui.row(Icons.Kind.GRID, "隐藏桌面应用名称", "仅显示桌面图标，隐藏下方文字标签", B4, ui.toggle(false)));
+        g.addView(ui.row(Icons.Kind.LAYERS, "解锁外屏桌面全部应用", "解除外屏桌面编辑页白名单 / 黑名单过滤，支持添加任意应用及双开应用", B4, ui.toggle(false)));
+        g.addView(ui.row(Icons.Kind.LOCK, "外屏空白处双击锁屏", "在外屏桌面或镜头列空白处双击，立即息屏并锁定外屏", B3, ui.toggle(false)));
+        g.addView(ui.row(Icons.Kind.GRID, "桌面图标五排", "外屏桌面采用五排对称图标", B4, ui.toggle(false)));
+        ui.finishGroup(g);
+        page.addView(g);
+
+        page.addView(ui.section("小组件"));
+        g = ui.group();
+        g.addView(ui.row(Icons.Kind.GRID, "小组件固定常用应用", "将外屏最近应用小组件（2×2 网格）固定为自定义常用应用", B3, ui.toggle(false)));
+        g.addView(ui.row(Icons.Kind.SPARKLE, "自定义固定应用（最多 4 个）", "未设置固定应用", B3, ui.pillButton("选择", null)));
+        g.addView(ui.row(Icons.Kind.GRID, "四宫格快捷按键组件", "2×2 外屏组件：主页键、任务键、锁屏键、返回键及自定义快捷功能", B4, ui.toggle(false)));
+        g.addView(ui.row(Icons.Kind.SPARKLE, "自定义四宫格功能", "主页键 · 任务键 · 锁屏键 · 返回键", B4, ui.pillButton("选择", null)));
+        ui.finishGroup(g);
+        page.addView(g);
+
+        page.addView(ui.section("手势与握持"));
+        g = ui.group();
+        g.addView(ui.row(Icons.Kind.GESTURE, "下拉分区", "顶部左 1/3 下拉通知栏，右 2/3 下拉控制中心", B2, ui.toggle(false)));
+        g.addView(ui.row(Icons.Kind.FULLSCREEN, "去掉通知栏顶部留白", "外屏通知栏从屏幕顶边开始", B2, ui.toggle(false)));
+        g.addView(ui.row(Icons.Kind.ROTATE, "倒置握持时整体跟随旋转", "药丸、卡片、下拉手势随屏幕转 180°", B2, ui.toggle(false)));
+        g.addView(ui.row(Icons.Kind.CAMERA, "相机使用中", "隐藏药丸 / 显示隐私提示", B2, ui.pillButton("选择", null)));
+        ui.finishGroup(g);
+        page.addView(g);
+    }
+
+    // ---- 功能
+
+    private void buildFeatures(LinearLayout page) {
+        page.addView(ui.header("功能", "全屏显示、限制解除与输入法适配", badge()));
+
+        page.addView(ui.section("全屏与去留白"));
+        LinearLayout g = ui.group();
+        g.addView(ui.row(Icons.Kind.FULLSCREEN, "外屏应用全屏", "隐藏外屏状态栏并右移隐私绿点，展开内屏自动恢复", B1, ui.toggle(false)));
+        g.addView(ui.row(Icons.Kind.SPARKLE, "应用顶栏去留白", "统一外屏应用顶部 30 px 留白，兼顾全屏视觉与顶部点击", B1, ui.toggle(false)));
+        g.addView(ui.row(Icons.Kind.SPARKLE, "一键开启全屏去留白", "同时开启外屏全屏与顶栏去留白", B1, ui.pillButton("开启", null)));
+        ui.finishGroup(g);
+        page.addView(g);
+
+        page.addView(ui.section("应用与通知限制解除"));
+        g = ui.group();
+        g.addView(ui.row(Icons.Kind.GRID, "外屏打开所有应用", "解除「展开内屏继续操作」限制，设置等应用也可直接在外屏打开", B1, ui.toggle(false)));
+        g.addView(ui.row(Icons.Kind.DOC, "外屏通知直接打开", "点击通知不再弹「在内屏查看」，直接在外屏打开对应应用", B1, ui.toggle(false)));
+        ui.finishGroup(g);
+        page.addView(g);
+
+        page.addView(ui.section("合盖无缝续屏"));
+        g = ui.group();
+        g.addView(ui.row(Icons.Kind.FOLD, "合盖续屏模式", "跟随系统默认设置", B3, ui.pillButton("选择", null)));
+        g.addView(ui.row(Icons.Kind.LAYERS, "自定义合盖续屏应用", "勾选合盖时直接续接外屏的程序", B3, ui.pillButton("选择", null)));
+        g.addView(ui.row(Icons.Kind.SHIELD, "合盖口袋防误触保护", "合盖续屏后检测背部接近传感器，放入口袋或被遮挡时自动息屏锁屏", B3, ui.toggle(false)));
+        ui.finishGroup(g);
+        page.addView(g);
+
+        page.addView(ui.section("输入法"));
+        g = ui.group();
+        g.addView(ui.row(Icons.Kind.KEYBOARD, "正握时避开右下镜头", "键盘只占镜头左侧 810 px 宽", B1, ui.toggle(false)));
+        g.addView(ui.row(Icons.Kind.ROTATE, "倒置时铺满镜头下方", "倒置握持时键盘铺满镜头下方 1208 × 664 的横向区域", B1, ui.toggle(false)));
+        g.addView(ui.row(Icons.Kind.KEYBOARD, "外屏键盘参数微调", "缩放 · 高度上限 664 px · 镜头避让", B1, ui.pillButton("选择", null)));
+        g.addView(ui.row(Icons.Kind.CARD, "键盘弹出时隐藏卡片", "键盘与卡片重叠时自动隐藏，收起后恢复", B1, ui.toggle(false)));
+        g.addView(ui.row(Icons.Kind.KEYBOARD, "第三方输入法适配", "微信输入法、Gboard、百度、讯飞等在外屏可用，并绕过系统强制切回搜狗", B3, ui.toggle(false)));
+        ui.finishGroup(g);
+        page.addView(g);
+    }
+
+    // ---- 兼容
+
+    private void buildCompat(LinearLayout page) {
+        page.addView(ui.header("兼容", "作用域维护、系统恢复与关于", badge()));
+        List<String> scope = scope();
+        boolean scoped = scope.contains(SYSTEMUI);
+
+        page.addView(ui.section("分应用外屏规则"));
+        LinearLayout g = ui.group();
+        g.addView(ui.row(Icons.Kind.GRID, "单应用覆盖规则", "为任意应用单独设置留白、宽度与缩放", B3, ui.pillButton("管理", null)));
+        g.addView(ui.row(Icons.Kind.LINK, "规则 JSON 分享与导入", "导出、复制、分享或粘贴导入分应用规则", B3, ui.pillButton("选择", null)));
+        ui.finishGroup(g);
+        page.addView(g);
+
+        page.addView(ui.section("作用域维护"));
+        g = ui.group();
+        String scopeText = service() == null ? "框架未连接" : scope.isEmpty() ? "未启用任何作用域" : String.join("、", scope);
+        g.addView(ui.row(Icons.Kind.SHIELD, "当前作用域", scopeText, null,
+                scoped ? null : ui.pillButton("补齐", v -> requestScope())));
+        g.addView(ui.row(Icons.Kind.SPARKLE, "深度兼容应用", "微信、QQ、美团等专项适配，按需加入作用域", B3, ui.pillButton("筛选", null)));
+        g.addView(ui.row(Icons.Kind.LAYERS, "扩展应用作用域", "按需勾选需深度适配的应用加入 LSPosed 作用域", B3, ui.pillButton("管理", null)));
+        g.addView(ui.row(Icons.Kind.RESTORE, "重置核心作用域", "移除额外扩展应用，仅保留核心作用域", B4, ui.pillButton("重置", null)));
+        ui.finishGroup(g);
+        page.addView(g);
+
+        page.addView(ui.section("高级"));
+        g = ui.group();
+        g.addView(ui.row(Icons.Kind.DOC, "详细日志", "在 logcat 输出调试信息，仅在排查问题时开启", B4, ui.toggle(false)));
+        g.addView(ui.row(Icons.Kind.DOC, "查看与导出诊断日志", "汇总设备环境、配置状态与运行日志，隐私信息脱敏", B4, ui.pillButton("查看", null)));
+        g.addView(ui.row(Icons.Kind.RESTORE, "恢复默认设置", "清除本模块的全部设置，外屏药丸回到默认样式", null,
+                ui.pillButton("恢复", v -> confirm("恢复默认设置？", "药丸的内容、颜色、字号和壁纸深浅都会回到默认。", this::resetAll))));
+        g.addView(ui.row(Icons.Kind.TERMINAL, "手动恢复命令", "模块停用后通过 adb 手动恢复系统设置", B4, ui.pillButton("查看", null)));
+        ui.finishGroup(g);
+        page.addView(g);
+
+        page.addView(ui.section("关于"));
+        g = ui.group();
+        g.addView(ui.row(Icons.Kind.SHIELD, "适配机型与系统", "小米 MIX Flip 2 (bixi) · Android " + Build.VERSION.RELEASE, null, null));
+        g.addView(ui.row(Icons.Kind.INFO, "版本", versionName(), null, null));
+        g.addView(ui.row(Icons.Kind.LINK, "GitHub", GITHUB, null, ui.pillButton("打开", v -> {
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(GITHUB)));
+            } catch (RuntimeException e) {
+                toast("没有可以打开链接的应用");
+            }
+        })));
+        g.addView(ui.row(Icons.Kind.DOC, "开源许可", "GNU General Public License v3.0 (GPL-3.0)", null, null));
+        ui.finishGroup(g);
+        page.addView(g);
+    }
+
+    private void resetAll() {
+        prefs().edit().clear().apply();
+        previewLight = null;
+        toast("已恢复默认设置");
+        render();
+    }
+
+    private void confirm(String title, String message, Runnable onOk) {
+        new AlertDialog.Builder(this, ui.dark ? android.R.style.Theme_DeviceDefault_Dialog_Alert
+                : android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
+                .setTitle(title)
+                .setMessage(message)
+                .setNegativeButton("取消", null)
+                .setPositiveButton("确定", (d, w) -> onOk.run())
+                .show();
+    }
+
+    // ---------------------------------------------------------------- 药丸子页
+
+    private void buildPillPage(LinearLayout page) {
+        PillConfig c = config();
+        boolean light = previewLight != null ? previewLight : defaultPreviewLight(c);
+
+        LinearLayout bar = new LinearLayout(this);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setPadding(ui.dp(8), ui.dp(12), ui.dp(20), ui.dp(4));
+        ImageView back = new ImageView(this);
+        back.setImageDrawable(new Icons(Icons.Kind.BACK, ui.title));
+        back.setPadding(ui.dp(12), ui.dp(12), ui.dp(12), ui.dp(12));
+        back.setOnClickListener(v -> open(tab, false));
+        bar.addView(back, new LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)));
+        bar.addView(ui.text("药丸与文字", 24, ui.title, true));
+        page.addView(bar);
+
+        // 预览：左边是右列等比缩小，右边切换深 / 浅壁纸
+        LinearLayout card = new LinearLayout(this);
+        card.setGravity(Gravity.CENTER_VERTICAL);
+        card.setBackground(Ui.round(ui.card, ui.dp(24)));
+        card.setPadding(ui.dp(16), ui.dp(16), ui.dp(16), ui.dp(16));
+        FrameLayout frame = new FrameLayout(this);
+        frame.setBackground(Ui.round(0xFF000000, ui.dp(12)));
+        frame.setPadding(ui.dp(3), ui.dp(3), ui.dp(3), ui.dp(3));
+        frame.addView(preview(light), new FrameLayout.LayoutParams(ui.dp(140), ViewGroup.LayoutParams.WRAP_CONTENT));
+        card.addView(frame);
+        LinearLayout side = new LinearLayout(this);
+        side.setOrientation(LinearLayout.VERTICAL);
+        side.setPadding(ui.dp(16), 0, 0, 0);
+        side.addView(ui.text("预览", 17, ui.title, true));
+        TextView hint = ui.text("实时数据；外屏上的药丸同步刷新。", 13, ui.sub, false);
+        hint.setPadding(0, ui.dp(4), 0, ui.dp(12));
+        side.addView(hint);
+        side.addView(ui.segmented(new String[]{"深色壁纸", "浅色壁纸"}, light ? 1 : 0, i -> {
+            previewLight = i == 1;
+            render();
+        }));
+        card.addView(side, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        clp.setMargins(ui.dp(14), ui.dp(8), ui.dp(14), 0);
+        page.addView(card, clp);
+
+        page.addView(ui.section("内容"));
+        LinearLayout g = ui.group();
+        g.addView(contentRow("左上", "沿上镜头左上的弧排，字头朝外；线从字往右上绕到右中",
+                PillConfig.KEY_TOP_LEFT, Catalog.CORNERS, c.topLeft.name()));
+        g.addView(contentRow("左中", "竖排在左直边，对应两镜头之间的竖条三角",
+                PillConfig.KEY_MIDDLE_LEFT, Catalog.MIDDLES, c.middleLeft.name()));
+        g.addView(contentRow("左下", "沿下镜头左下的弧排，字头朝镜头；线从字往下绕到右中",
+                PillConfig.KEY_BOTTOM_LEFT, Catalog.CORNERS, c.bottomLeft.name()));
+        ui.finishGroup(g);
+        page.addView(g);
+
+        page.addView(ui.section("颜色"));
+        g = ui.group();
+        for (PillConfig.Role role : usedRoles(c)) g.addView(colorRow(c, role));
+        if (g.getChildCount() == 0) {
+            g.addView(ui.row(Icons.Kind.PALETTE, "没有需要配色的内容", "三处都设为「空」", null, null));
+        }
+        ui.finishGroup(g);
+        page.addView(g);
+
+        page.addView(ui.section("显示"));
+        g = ui.group();
+        int fontIdx = 0;
+        for (int i = 0; i < PillConfig.FONT_LEVELS.length; i++) if (PillConfig.FONT_LEVELS[i] == c.fontLevel) fontIdx = i;
+        g.addView(segmentRow(Icons.Kind.TEXT, "字号", "以 Apple Watch 表盘角落文字为基准",
+                new String[]{"等同", "小一号", "小两号"}, fontIdx,
+                i -> prefs().edit().putInt(PillConfig.KEY_FONT_LEVEL, PillConfig.FONT_LEVELS[i]).apply()));
+        g.addView(segmentRow(Icons.Kind.PALETTE, "壁纸深浅", "决定用深色还是浅色那一套颜色",
+                new String[]{"自动", "深色", "浅色"}, c.wallpaper.ordinal(), i -> {
+                    prefs().edit().putString(PillConfig.KEY_WALLPAPER,
+                            PillConfig.Wallpaper.values()[i].name().toLowerCase(java.util.Locale.ROOT)).apply();
+                    previewLight = i == 0 ? null : i == 2;
+                }));
+        g.addView(ui.row(Icons.Kind.RESTORE, "恢复药丸默认", "内容、颜色、字号、壁纸深浅全部回到默认", null,
+                ui.pillButton("恢复", v -> confirm("恢复药丸默认？", "当前的药丸设置会被清除。", this::resetAll))));
+        ui.finishGroup(g);
+        page.addView(g);
+    }
+
+    private View contentRow(String position, String note, String key, Catalog.Option[] options, String value) {
+        TextView button = ui.pillButton(Catalog.label(options, value) + "  ›",
+                v -> pickContent(position, key, options, value));
+        return ui.row(null, position, note, null, button);
+    }
+
+    private View segmentRow(Icons.Kind icon, String title, String note, String[] labels, int selected,
+            java.util.function.IntConsumer onPick) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        LinearLayout head = ui.row(icon, title, note, null, null);
+        head.setPadding(ui.dp(16), ui.dp(16), ui.dp(16), ui.dp(8));
+        box.addView(head);
+        LinearLayout seg = ui.segmented(labels, selected, i -> {
+            onPick.accept(i);
+            render();
+        });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.setMargins(ui.dp(16), 0, ui.dp(16), ui.dp(16));
+        box.addView(seg, lp);
+        return box;
+    }
+
+    /** 当前三处内容实际用到的颜色角色。 */
+    private static List<PillConfig.Role> usedRoles(PillConfig c) {
+        boolean time = c.topLeft == PillConfig.Corner.TIME || c.bottomLeft == PillConfig.Corner.TIME
+                || c.middleLeft == PillConfig.Middle.DAY;
+        boolean date = c.topLeft == PillConfig.Corner.DATE || c.bottomLeft == PillConfig.Corner.DATE;
+        boolean battery = c.topLeft == PillConfig.Corner.BATTERY || c.bottomLeft == PillConfig.Corner.BATTERY
+                || c.middleLeft == PillConfig.Middle.BATTERY;
+        List<PillConfig.Role> roles = new ArrayList<>();
+        if (time) roles.add(PillConfig.Role.TIME);
+        if (date) roles.add(PillConfig.Role.DATE);
+        if (battery) {
+            roles.add(PillConfig.Role.BATTERY_NORMAL);
+            roles.add(PillConfig.Role.BATTERY_LOW);
+            roles.add(PillConfig.Role.BATTERY_CHARGING);
+            roles.add(PillConfig.Role.BATTERY_CRITICAL);
+        }
+        return roles;
+    }
+
+    private View colorRow(PillConfig c, PillConfig.Role role) {
+        LinearLayout pair = new LinearLayout(this);
+        View darkSwatch = ui.swatch(c.color(role, false), "深");
+        View lightSwatch = ui.swatch(c.color(role, true), "浅");
+        darkSwatch.setOnClickListener(v -> pickColor(role, false));
+        lightSwatch.setOnClickListener(v -> pickColor(role, true));
+        pair.addView(darkSwatch, new LinearLayout.LayoutParams(ui.dp(40), ui.dp(48)));
+        pair.addView(lightSwatch, new LinearLayout.LayoutParams(ui.dp(40), ui.dp(48)));
+        return ui.row(null, Catalog.roleName(role), "点色块修改深色 / 浅色壁纸下的颜色", null, pair);
+    }
+
+    // ---- 弹窗
+
+    private Dialog sheet(View content) {
+        Dialog d = new Dialog(this);
+        d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+        FrameLayout wrap = new FrameLayout(this);
+        content.setBackground(Ui.round(ui.card, ui.dp(28)));
+        wrap.addView(content);
+        d.setContentView(wrap);
+        if (d.getWindow() != null) {
+            d.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            d.getWindow().setLayout((int) (getResources().getDisplayMetrics().widthPixels * 0.9f),
+                    ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
+        return d;
+    }
+
+    private void pickContent(String position, String key, Catalog.Option[] options, String current) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(ui.dp(8), ui.dp(20), ui.dp(8), ui.dp(12));
+        TextView t = ui.text(position + "显示", 20, ui.title, true);
+        t.setPadding(ui.dp(16), 0, ui.dp(16), ui.dp(12));
+        box.addView(t);
+        LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        ScrollView sv = new ScrollView(this);
+        sv.addView(list);
+        box.addView(sv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                Math.min(ui.dp(520), (int) (getResources().getDisplayMetrics().heightPixels * 0.6f))));
+        Dialog d = sheet(box);
+        for (Catalog.Option o : options) {
+            boolean on = o.available() && o.value().equalsIgnoreCase(current);
+            LinearLayout row = ui.row(null, (on ? "● " : "") + o.label(), o.note(), o.batch(), null);
+            row.setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(12));
+            if (on) row.setBackground(Ui.round(ui.bubble, ui.dp(16)));
+            if (o.available()) {
+                row.setOnClickListener(v -> {
+                    prefs().edit().putString(key, o.value()).apply();
+                    d.dismiss();
+                    render();
+                });
+            }
+            list.addView(row);
+        }
+        d.show();
+    }
+
+    /** 调色板：10 色相 × 4 明度 + 10 级灰（交互参考 HyperDuo）。 */
+    static int[] palette() {
+        float[] hues = {0, 28, 45, 60, 100, 145, 185, 210, 240, 285};
+        float[] lights = {0.80f, 0.66f, 0.52f, 0.38f};
+        int[] out = new int[hues.length * lights.length + 10];
+        int k = 0;
+        for (float l : lights) for (float h : hues) out[k++] = hsl(h, 0.85f, l);
+        for (int i = 0; i < 10; i++) {
+            int v = Math.round(255 - i * (255 - 21) / 9f);
+            out[k++] = Color.rgb(v, v, v);
+        }
+        return out;
+    }
+
+    private static int hsl(float h, float s, float l) {
+        float a = s * Math.min(l, 1 - l);
+        float[] rgb = new float[3];
+        int[] ns = {0, 8, 4};
+        for (int i = 0; i < 3; i++) {
+            float kk = (ns[i] + h / 30f) % 12;
+            rgb[i] = l - a * Math.max(-1, Math.min(Math.min(kk - 3, 9 - kk), 1));
+        }
+        return Color.rgb(Math.round(rgb[0] * 255), Math.round(rgb[1] * 255), Math.round(rgb[2] * 255));
+    }
+
+    private void pickColor(PillConfig.Role role, boolean light) {
+        PillConfig c = config();
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(ui.dp(20), ui.dp(20), ui.dp(20), ui.dp(16));
+        Dialog[] holder = new Dialog[1];
+        box.addView(ui.text(Catalog.roleName(role) + " 颜色", 20, ui.title, true));
+        TextView which = ui.text(light ? "浅色壁纸下" : "深色壁纸下", 13, ui.sub, false);
+        which.setPadding(0, ui.dp(4), 0, ui.dp(12));
+        box.addView(which);
+        LinearLayout seg = ui.segmented(new String[]{"深色壁纸", "浅色壁纸"}, light ? 1 : 0, i -> {
+            holder[0].dismiss();
+            pickColor(role, i == 1);
+        });
+        box.addView(seg);
+
+        GridLayout grid = new GridLayout(this);
+        grid.setColumnCount(10);
+        int[] colors = palette();
+        int current = c.color(role, light);
+        int cell = (int) ((getResources().getDisplayMetrics().widthPixels * 0.9f - ui.dp(40)) / 10);
+        for (int color : colors) {
+            View dot = new View(this);
+            android.graphics.drawable.GradientDrawable dr = Ui.round(color, cell / 2f);
+            if (color == current) dr.setStroke(ui.dp(3), ui.primary);
+            else dr.setStroke(ui.dp(1), ui.dark ? 0x40FFFFFF : 0x22000000);
+            dot.setBackground(dr);
+            GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
+            lp.width = cell - ui.dp(6);
+            lp.height = cell - ui.dp(6);
+            lp.setMargins(ui.dp(3), ui.dp(3), ui.dp(3), ui.dp(3));
+            dot.setOnClickListener(v -> {
+                prefs().edit().putInt(role.key(light), color).apply();
+                holder[0].dismiss();
+                render();
+            });
+            grid.addView(dot, lp);
+        }
+        LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        glp.topMargin = ui.dp(16);
+        box.addView(grid, glp);
+
+        LinearLayout actions = new LinearLayout(this);
+        actions.setGravity(Gravity.END);
+        actions.setPadding(0, ui.dp(16), 0, 0);
+        actions.addView(ui.pillButton("恢复默认", v -> confirm("恢复默认颜色？",
+                Catalog.roleName(role) + "在" + (light ? "浅色" : "深色") + "壁纸下的颜色会回到默认。", () -> {
+                    prefs().edit().remove(role.key(light)).apply();
+                    holder[0].dismiss();
+                    render();
+                })));
+        TextView done = ui.primaryButton("完成", v -> holder[0].dismiss());
+        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        dlp.leftMargin = ui.dp(10);
+        actions.addView(done, dlp);
+        box.addView(actions);
+        holder[0] = sheet(box);
+        holder[0].show();
+    }
+}

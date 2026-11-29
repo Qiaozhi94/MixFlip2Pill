@@ -2,6 +2,7 @@ package io.github.qiaozhi94.mixflip2pill;
 
 import android.app.Application;
 import android.app.Instrumentation;
+import android.content.SharedPreferences;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
@@ -47,10 +48,19 @@ public final class SystemUiEntry extends XposedModule {
         }
     }
 
+    private SharedPreferences remotePreferences() {
+        try {
+            return getRemotePreferences(PillConfig.GROUP);
+        } catch (Throwable t) {
+            Log.e(TAG, "remote preferences unavailable, using defaults", t);
+            return null;
+        }
+    }
+
     private void startOverlay(Application app) {
         if (overlay != null) return;
         try {
-            overlay = new PillOverlay(app);
+            overlay = new PillOverlay(app, remotePreferences());
             overlay.start();
         } catch (Throwable t) {
             Log.e(TAG, "overlay start failed", t);

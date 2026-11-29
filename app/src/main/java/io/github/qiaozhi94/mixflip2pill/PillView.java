@@ -11,7 +11,8 @@ import android.view.View;
 
 /**
  * 外屏右列：药丸线、左侧三处文字、竖条三角。规格见 docs/design.md 第 3–5 节。
- * 左上 = 时间（线 = 今日已过），左中 = 电量（竖条三角），左下 = 日期（线 = 本周 7 格）。
+ * 三处放什么、颜色、字号由 {@link PillConfig} 决定。外屏上按 1:1 像素画；设置页里作为预览时
+ * 等比缩放，并画出壁纸底色和两颗镜头。
  */
 final class PillView extends View {
     /** 调试：在镜头开孔外 2 px 画青色虚线圈，目测几何是否对齐。 */
@@ -29,6 +30,7 @@ final class PillView extends View {
     private static final float MIDDLE_GAP = 13f;
     /** 今日已过进度线上的小点：6 / 12 / 18 点。 */
     private static final float[] DAY_MARKS = {0.25f, 0.5f, 0.75f};
+    private static final float[] NO_MARKS = {};
     /** 沿线采样步长（px）。 */
     private static final float STEP = 2f;
 
@@ -43,6 +45,9 @@ final class PillView extends View {
     private final float[] pt = new float[2];
 
     private FaceData data;
+    private PillConfig config = PillConfig.DEFAULT;
+    private boolean light;
+    private boolean preview;
 
     PillView(Context context) {
         super(context);
@@ -52,7 +57,6 @@ final class PillView extends View {
         line.setStrokeJoin(Paint.Join.ROUND);
         fill.setStyle(Paint.Style.FILL);
         text.setTypeface(Typeface.create(Typeface.DEFAULT, 600, false));
-        text.setTextSize(CoverGeometry.TEXT_SIZE);
 
         guidePaint.setStyle(Paint.Style.STROKE);
         guidePaint.setStrokeWidth(2f);
@@ -71,12 +75,40 @@ final class PillView extends View {
         invalidate();
     }
 
+    void setConfig(PillConfig next, boolean lightWallpaper) {
+        config = next;
+        light = lightWallpaper;
+        invalidate();
+    }
+
+    /** 设置页预览：按控件宽度等比缩放整块右列，并画壁纸底色和镜头。 */
+    void setPreview(boolean on) {
+        preview = on;
+        invalidate();
+    }
+
+    @Override
+    protected void onMeasure(int widthSpec, int heightSpec) {
+        if (!preview) {
+            super.onMeasure(widthSpec, heightSpec);
+            return;
+        }
+        int w = MeasureSpec.getSize(widthSpec);
+        float k = w / (float) (CoverGeometry.WINDOW_RIGHT - CoverGeometry.WINDOW_LEFT);
+        setMeasuredDimension(w, Math.round((CoverGeometry.WINDOW_BOTTOM - CoverGeometry.WINDOW_TOP) * k));
+    }
+
     @Override
     protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
         // 窗口左上角在屏幕坐标 (WINDOW_LEFT, WINDOW_TOP)，这里把画布平移回屏幕坐标再画
         canvas.save();
+        if (preview) {
+            canvas.scale(getWidth() / (float) (CoverGeometry.WINDOW_RIGHT - CoverGeometry.WINDOW_LEFT),
+                    getWidth() / (float) (CoverGeometry.WINDOW_RIGHT - CoverGeometry.WINDOW_LEFT));
+        }
         canvas.translate(-CoverGeometry.WINDOW_LEFT, -CoverGeometry.WINDOW_TOP);
+        if (preview) drawPreviewBackground(canvas);
         if (data != null) drawFace(canvas, data);
         if (SHOW_GUIDES) {
             drawGuide(canvas, CoverGeometry.TOP_LENS_X, CoverGeometry.TOP_LENS_Y);
@@ -86,52 +118,115 @@ final class PillView extends View {
         canvas.restore();
     }
 
+    private void drawPreviewBackground(Canvas canvas) {
+        canvas.drawColor(light ? 0xFFDDE3EC : 0xFF18213A);
+        fill.setColor(0xFF000000);
+        canvas.drawCircle(CoverGeometry.TOP_LENS_X, CoverGeometry.TOP_LENS_Y, CoverGeometry.LENS_RADIUS, fill);
+        canvas.drawCircle(CoverGeometry.BOTTOM_LENS_X, CoverGeometry.BOTTOM_LENS_Y, CoverGeometry.LENS_RADIUS, fill);
+        line.setStrokeWidth(10f);
+        line.setColor(0xFFC9C2CC);
+        canvas.drawCircle(CoverGeometry.TOP_LENS_X, CoverGeometry.TOP_LENS_Y, 159f, line);
+        canvas.drawCircle(CoverGeometry.BOTTOM_LENS_X, CoverGeometry.BOTTOM_LENS_Y, 159f, line);
+        line.setStrokeWidth(CoverGeometry.PILL_STROKE);
+    }
+
     private void drawFace(Canvas canvas, FaceData d) {
-        int batteryColor = Palette.battery(d.battery, d.plugged);
-        float topW = fitTextSize(d.time, CoverGeometry.TOP_LEFT_MAX_WIDTH);
+        PillConfig.Role battery = Palette.battery(d.battery, d.plugged);
+        String top = cornerText(config.topLeft, d);
+        String bottom = cornerText(config.bottomLeft, d);
+        String middle = switch (config.middleLeft) {
+            case BATTERY -> d.batteryText();
+            case DAY -> d.time;
+            case NONE -> null;
+        };
+        int middleColor = config.middleLeft == PillConfig.Middle.DAY
+                ? config.color(PillConfig.Role.TIME, light) : config.color(battery, light);
+
+        float topW = fitTextSize(top, CoverGeometry.TOP_LEFT_MAX_WIDTH);
         float topSize = text.getTextSize();
-        float bottomW = fitTextSize(d.date, CoverGeometry.BOTTOM_LEFT_MAX_WIDTH);
+        float bottomW = fitTextSize(bottom, CoverGeometry.BOTTOM_LEFT_MAX_WIDTH);
         float bottomSize = text.getTextSize();
-        String middle = d.batteryText();
         float middleW = fitTextSize(middle, CoverGeometry.MIDDLE_LEFT_MAX_WIDTH);
         float middleSize = text.getTextSize();
 
-        // 字在线上让出的长度：字宽按线半径折算 + 两头各 TEXT_GAP
+        // 字在线上让出的长度：字宽按线半径折算 + 两头各 TEXT_GAP；没有字就不断开
         float k = PillPath.R / CoverGeometry.TEXT_RADIUS;
         float sTop = PillPath.topLeftArc(TOP_LEFT_DEG);
         float sBottom = PillPath.bottomLeftArc(BOTTOM_LEFT_DEG);
-        float hTop = topW * k / 2 + TEXT_GAP;
-        float hBottom = bottomW * k / 2 + TEXT_GAP;
-        float hMiddle = middleW / 2 + MIDDLE_GAP;
+        float hTop = top == null ? 0 : topW * k / 2 + TEXT_GAP;
+        float hBottom = bottom == null ? 0 : bottomW * k / 2 + TEXT_GAP;
+        float hMiddle = middle == null ? 0 : middleW / 2 + MIDDLE_GAP;
 
-        // 上方长线：从左上字的右端出发，顺时针越过顶部到右中；今日已过的进度
-        float topNear = sTop + hTop;
-        float topFar = PillPath.LENGTH + PillPath.RIGHT_MIDDLE - MEET_GAP;
-        drawProgress(canvas, topNear, topFar, d.dayFraction, Palette.TIME, DAY_MARKS);
-        // 下方长线：从左下字的下端出发，逆时针绕过底部到右中；本周第几天
-        drawPips(canvas, sBottom - hBottom, PillPath.RIGHT_MIDDLE + MEET_GAP, 7, d.dayOfWeek, Palette.DATE);
+        // 上方长线：从左上字的右端出发，顺时针越过顶部到右中
+        drawCornerLine(canvas, config.topLeft, d, battery, sTop + hTop,
+                PillPath.LENGTH + PillPath.RIGHT_MIDDLE - MEET_GAP);
+        // 下方长线：从左下字的下端出发，逆时针绕过底部到右中
+        drawCornerLine(canvas, config.bottomLeft, d, battery, sBottom - hBottom,
+                PillPath.RIGHT_MIDDLE + MEET_GAP);
         // 左直边：左下字 → 左中字 → 左上字之间只画淡线
-        int faint = Palette.withAlpha(Palette.INK, Palette.FAINT_ALPHA);
+        int faint = Palette.withAlpha(Palette.ink(light), Palette.FAINT_ALPHA);
         stroke(canvas, sBottom + hBottom, PillPath.LEFT_MIDDLE - hMiddle, faint);
         stroke(canvas, PillPath.LEFT_MIDDLE + hMiddle, sTop - hTop, faint);
 
-        drawBars(canvas, d.battery, batteryColor);
+        switch (config.middleLeft) {
+            case BATTERY -> drawBars(canvas, d.battery, middleColor);
+            case DAY -> drawBars(canvas, d.dayFraction, middleColor);
+            case NONE -> { }
+        }
 
-        text.setTextSize(topSize);
-        drawArcText(canvas, d.time, CoverGeometry.TOP_LENS_Y, TOP_LEFT_DEG, true, Palette.TIME);
-        text.setTextSize(bottomSize);
-        drawArcText(canvas, d.date, CoverGeometry.BOTTOM_LENS_Y, BOTTOM_LEFT_DEG, false, Palette.DATE);
-        text.setTextSize(middleSize);
-        drawSideText(canvas, middle, batteryColor);
-        text.setTextSize(CoverGeometry.TEXT_SIZE);
+        if (top != null) {
+            text.setTextSize(topSize);
+            drawArcText(canvas, top, CoverGeometry.TOP_LENS_Y, TOP_LEFT_DEG, true,
+                    cornerColor(config.topLeft, battery));
+        }
+        if (bottom != null) {
+            text.setTextSize(bottomSize);
+            drawArcText(canvas, bottom, CoverGeometry.BOTTOM_LENS_Y, BOTTOM_LEFT_DEG, false,
+                    cornerColor(config.bottomLeft, battery));
+        }
+        if (middle != null) {
+            text.setTextSize(middleSize);
+            drawSideText(canvas, middle, middleColor);
+        }
     }
 
-    /** 按默认字号量宽度，超过 max 时等比缩小字号；返回最终字宽，字号留在 text 上。 */
+    private static String cornerText(PillConfig.Corner c, FaceData d) {
+        return switch (c) {
+            case TIME -> d.time;
+            case DATE -> d.date;
+            case BATTERY -> d.batteryText();
+            case NONE -> null;
+        };
+    }
+
+    private int cornerColor(PillConfig.Corner c, PillConfig.Role battery) {
+        return switch (c) {
+            case TIME -> config.color(PillConfig.Role.TIME, light);
+            case DATE -> config.color(PillConfig.Role.DATE, light);
+            case BATTERY -> config.color(battery, light);
+            case NONE -> Palette.ink(light);
+        };
+    }
+
+    /** 一角对应的长线：时间 = 今日已过，日期 = 本周 7 格，电量 = 电量进度，空 = 淡线。 */
+    private void drawCornerLine(Canvas canvas, PillConfig.Corner c, FaceData d, PillConfig.Role battery,
+            float near, float far) {
+        int color = cornerColor(c, battery);
+        switch (c) {
+            case TIME -> drawProgress(canvas, near, far, d.dayFraction, color, DAY_MARKS);
+            case DATE -> drawPips(canvas, near, far, 7, d.dayOfWeek, color);
+            case BATTERY -> drawProgress(canvas, near, far, d.battery, color, NO_MARKS);
+            case NONE -> stroke(canvas, near, far, Palette.withAlpha(Palette.ink(light), Palette.FAINT_ALPHA));
+        }
+    }
+
+    /** 按设置的字号量宽度，超过 max 时等比缩小字号；返回最终字宽，字号留在 text 上。s 为 null 时宽 0。 */
     private float fitTextSize(String s, float max) {
-        text.setTextSize(CoverGeometry.TEXT_SIZE);
+        text.setTextSize(config.textSize());
+        if (s == null) return 0;
         float w = text.measureText(s);
         if (w > max) {
-            text.setTextSize(CoverGeometry.TEXT_SIZE * max / w);
+            text.setTextSize(config.textSize() * max / w);
             w = max;
         }
         return w;
@@ -161,7 +256,7 @@ final class PillView extends View {
         float len = Math.abs(far - near);
         stroke(canvas, near, far, Palette.withAlpha(color, Palette.TRACK_ALPHA));
         if (f > 0) stroke(canvas, near, near + dir * Math.max(1f, len * f), color);
-        fill.setColor(Palette.withAlpha(Palette.MARK, 0.85f));
+        fill.setColor(Palette.withAlpha(Palette.mark(light), 0.85f));
         for (float m : marks) {
             PillPath.point(near + dir * len * m, pt);
             canvas.drawCircle(pt[0], pt[1], 2.2f, fill);
@@ -214,7 +309,7 @@ final class PillView extends View {
             }
         }
         line.setStrokeWidth(CoverGeometry.PILL_STROKE);
-        fill.setColor(Palette.withAlpha(Palette.INK, 0.55f));
+        fill.setColor(Palette.withAlpha(Palette.ink(light), 0.55f));
         canvas.drawCircle(CoverGeometry.AXIS_X, CoverGeometry.WAIST_Y, 3f, fill);
     }
 

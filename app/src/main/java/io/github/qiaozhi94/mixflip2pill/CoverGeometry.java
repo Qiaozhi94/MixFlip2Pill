@@ -35,8 +35,7 @@ final class CoverGeometry {
     static final float BAR_WIDTH = 8f;
     static final float BAR_BOUND_RADIUS = LENS_RADIUS + 12f;
 
-    /** 三处文字：字号（档位 31 × 1.3）、两角弧形字的中心半径（药丸线外 10 px）、最大宽度。 */
-    static final float TEXT_SIZE = 40f;
+    /** 三处文字：两角弧形字的中心半径（药丸线外 10 px）、最大宽度；字号见 PillConfig。 */
     static final float TEXT_RADIUS = PILL_RADIUS + 10f;
     static final float TOP_LEFT_MAX_WIDTH = 150f;
     static final float MIDDLE_LEFT_MAX_WIDTH = 150f;

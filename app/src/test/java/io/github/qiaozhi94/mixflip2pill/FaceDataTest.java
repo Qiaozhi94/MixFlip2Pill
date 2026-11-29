@@ -34,11 +34,11 @@ public class FaceDataTest {
     }
 
     @Test
-    public void batteryColorFollowsState() {
-        assertEquals(Palette.BATTERY_CHARGING, Palette.battery(0.05f, true));
-        assertEquals(Palette.BATTERY_CRITICAL, Palette.battery(0.10f, false));
-        assertEquals(Palette.BATTERY_LOW, Palette.battery(0.20f, false));
-        assertEquals(Palette.BATTERY_NORMAL, Palette.battery(0.21f, false));
+    public void batteryStateFollowsLevelAndPlug() {
+        assertEquals(PillConfig.Role.BATTERY_CHARGING, Palette.battery(0.05f, true));
+        assertEquals(PillConfig.Role.BATTERY_CRITICAL, Palette.battery(0.10f, false));
+        assertEquals(PillConfig.Role.BATTERY_LOW, Palette.battery(0.20f, false));
+        assertEquals(PillConfig.Role.BATTERY_NORMAL, Palette.battery(0.21f, false));
     }
 
     @Test

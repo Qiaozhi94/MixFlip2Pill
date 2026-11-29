@@ -1,6 +1,9 @@
 package io.github.qiaozhi94.mixflip2pill;
 
+import android.app.WallpaperColors;
+import android.app.WallpaperManager;
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.graphics.PixelFormat;
 import android.hardware.display.DisplayManager;
 import android.os.Handler;
@@ -27,6 +30,18 @@ final class PillOverlay {
     private int attachedDisplayId = Display.INVALID_DISPLAY;
     private final FaceDataSource dataSource;
     private FaceData latest;
+    private final SharedPreferences prefs;
+    private PillConfig config = PillConfig.DEFAULT;
+    private boolean wallpaperLight;
+    // 远程配置只持有监听器的弱引用，必须存成字段
+    private final SharedPreferences.OnSharedPreferenceChangeListener prefsListener =
+            (sp, key) -> main.post(this::reloadConfig);
+    private final WallpaperManager.OnColorsChangedListener colorsListener = (colors, which) -> {
+        if ((which & WallpaperManager.FLAG_SYSTEM) != 0) {
+            wallpaperLight = isLight(colors);
+            applyConfig();
+        }
+    };
 
     private final DisplayManager.DisplayListener listener = new DisplayManager.DisplayListener() {
         @Override public void onDisplayAdded(int displayId) { refresh(); }
@@ -34,8 +49,10 @@ final class PillOverlay {
         @Override public void onDisplayChanged(int displayId) { refresh(); }
     };
 
-    PillOverlay(Context appContext) {
+    /** prefs 为 null 时（框架不支持远程配置）一直用默认设置。 */
+    PillOverlay(Context appContext, SharedPreferences prefs) {
         this.appContext = appContext;
+        this.prefs = prefs;
         this.displayManager = appContext.getSystemService(DisplayManager.class);
         this.dataSource = new FaceDataSource(appContext, main, this::onData);
     }
@@ -51,7 +68,44 @@ final class PillOverlay {
         } catch (RuntimeException e) {
             Log.e(TAG, "data source failed", e);
         }
+        try {
+            WallpaperManager wm = appContext.getSystemService(WallpaperManager.class);
+            if (wm != null) {
+                wallpaperLight = isLight(wm.getWallpaperColors(WallpaperManager.FLAG_SYSTEM));
+                wm.addOnColorsChangedListener(colorsListener, main);
+            }
+        } catch (RuntimeException e) {
+            Log.e(TAG, "wallpaper colors unavailable", e);
+        }
+        if (prefs != null) prefs.registerOnSharedPreferenceChangeListener(prefsListener);
+        reloadConfig();
         refresh();
+    }
+
+    private static boolean isLight(WallpaperColors colors) {
+        return colors != null && (colors.getColorHints() & WallpaperColors.HINT_SUPPORTS_DARK_TEXT) != 0;
+    }
+
+    private void reloadConfig() {
+        try {
+            config = prefs == null ? PillConfig.DEFAULT : PillConfig.fromMap(prefs.getAll());
+        } catch (RuntimeException e) {
+            Log.e(TAG, "read config failed", e);
+            config = PillConfig.DEFAULT;
+        }
+        applyConfig();
+    }
+
+    private boolean lightWallpaper() {
+        return switch (config.wallpaper) {
+            case LIGHT -> true;
+            case DARK -> false;
+            case AUTO -> wallpaperLight;
+        };
+    }
+
+    private void applyConfig() {
+        if (view != null) view.setConfig(config, lightWallpaper());
     }
 
     private void onData(FaceData data) {
@@ -109,6 +163,7 @@ final class PillOverlay {
         // （mGlobalScale=0.8，2026-11-28），整条药丸会缩到左侧核心区里。
 
         PillView next = new PillView(windowContext);
+        next.setConfig(config, lightWallpaper());
         if (latest != null) next.setData(latest);
         wm.addView(next, p);
         windowManager = wm;
