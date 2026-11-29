@@ -12,6 +12,14 @@ final class Features {
     static final String DIRECT_OPEN_NOTIFICATIONS = "feature.directOpenNotifications";
     static final boolean DIRECT_OPEN_NOTIFICATIONS_DEFAULT = true;
 
+    /** 外屏应用全屏：合上时外屏应用不显示状态栏。 */
+    static final String COVER_FULLSCREEN = "feature.coverFullscreen";
+    static final boolean COVER_FULLSCREEN_DEFAULT = true;
+    /** 应用顶栏去留白：外屏应用顶部的状态栏留白统一为 {@link #COVER_TOP_GAP_PX}（需同时开全屏）。 */
+    static final String COVER_TOP_GAP = "feature.coverTopGap";
+    static final boolean COVER_TOP_GAP_DEFAULT = true;
+    static final int COVER_TOP_GAP_PX = 30;
+
     private Features() {}
 
     static boolean allowAllCoverApps(SharedPreferences p) {
@@ -21,5 +29,13 @@ final class Features {
     static boolean directOpenNotifications(SharedPreferences p) {
         return p == null ? DIRECT_OPEN_NOTIFICATIONS_DEFAULT
                 : p.getBoolean(DIRECT_OPEN_NOTIFICATIONS, DIRECT_OPEN_NOTIFICATIONS_DEFAULT);
+    }
+
+    static boolean coverFullscreen(SharedPreferences p) {
+        return p == null ? COVER_FULLSCREEN_DEFAULT : p.getBoolean(COVER_FULLSCREEN, COVER_FULLSCREEN_DEFAULT);
+    }
+
+    static boolean coverTopGap(SharedPreferences p) {
+        return p == null ? COVER_TOP_GAP_DEFAULT : p.getBoolean(COVER_TOP_GAP, COVER_TOP_GAP_DEFAULT);
     }
 }

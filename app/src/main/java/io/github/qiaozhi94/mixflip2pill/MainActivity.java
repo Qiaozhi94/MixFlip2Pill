@@ -210,10 +210,6 @@ public final class MainActivity extends Activity {
         Toast.makeText(this, s, Toast.LENGTH_SHORT).show();
     }
 
-    private void later(String batch) {
-        toast(batch + "开发中");
-    }
-
     // ---------------------------------------------------------------- 页面
 
     private void render() {
@@ -339,8 +335,7 @@ public final class MainActivity extends Activity {
 
         LinearLayout buttons = new LinearLayout(this);
         buttons.setPadding(0, ui.dp(18), 0, 0);
-        TextView fullscreen = ui.primaryButton("✦ 一键全屏", v -> later(B1));
-        fullscreen.setAlpha(0.5f);
+        TextView fullscreen = ui.primaryButton("✦ 一键全屏", v -> enableFullscreenSet());
         buttons.addView(fullscreen, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         TextView fix = ui.text(scoped ? "作用域已齐全" : "补齐作用域", 15, ui.onBubble, true);
         fix.setBackground(Ui.round(ui.card, ui.dp(26)));
@@ -362,7 +357,7 @@ public final class MainActivity extends Activity {
         page.addView(ui.section("模块状态总览"));
         LinearLayout g = ui.group();
         g.addView(ui.row(Icons.Kind.PILL, "药丸与文字", pillSummary(c), null, ui.pillButton("前往", v -> open(1, true))));
-        g.addView(ui.row(Icons.Kind.FULLSCREEN, "全屏与功能增强", "全屏去留白 · 应用与通知直开 · 合盖续屏（开发中）", null,
+        g.addView(ui.row(Icons.Kind.FULLSCREEN, "全屏与功能增强", "全屏去留白 · 应用与通知直开 · 合盖续屏", null,
                 ui.pillButton("前往", v -> open(2, false))));
         g.addView(ui.row(Icons.Kind.KEYBOARD, "输入法", "正握避开镜头 · 倒置铺满镜头下方（开发中）", null,
                 ui.pillButton("前往", v -> open(2, false))));
@@ -424,9 +419,12 @@ public final class MainActivity extends Activity {
 
         page.addView(ui.section("全屏与去留白"));
         LinearLayout g = ui.group();
-        g.addView(ui.row(Icons.Kind.FULLSCREEN, "外屏应用全屏", "隐藏外屏状态栏并右移隐私绿点，展开内屏自动恢复", B1, ui.toggle(false)));
-        g.addView(ui.row(Icons.Kind.SPARKLE, "应用顶栏去留白", "统一外屏应用顶部 30 px 留白，兼顾全屏视觉与顶部点击", B1, ui.toggle(false)));
-        g.addView(ui.row(Icons.Kind.SPARKLE, "一键开启全屏去留白", "同时开启外屏全屏与顶栏去留白", B1, ui.pillButton("开启", null)));
+        g.addView(ui.row(Icons.Kind.FULLSCREEN, "外屏应用全屏", "合上时外屏应用不显示状态栏，展开内屏自动恢复；已打开的应用需重开", null,
+                featureToggle(Features.COVER_FULLSCREEN, Features.COVER_FULLSCREEN_DEFAULT)));
+        g.addView(ui.row(Icons.Kind.SPARKLE, "应用顶栏去留白", "外屏应用顶部留白统一为 30 px（需同时开全屏）；原生适配外屏的页面不改", null,
+                featureToggle(Features.COVER_TOP_GAP, Features.COVER_TOP_GAP_DEFAULT)));
+        g.addView(ui.row(Icons.Kind.SPARKLE, "一键开启全屏去留白", "同时开启外屏全屏、顶栏去留白与外屏打开所有应用", null,
+                ui.pillButton("开启", v -> enableFullscreenSet())));
         ui.finishGroup(g);
         page.addView(g);
 
@@ -521,6 +519,20 @@ public final class MainActivity extends Activity {
         }
         s.setOnCheckedChangeListener((v, on) -> prefs().edit().putBoolean(key, on).apply());
         return s;
+    }
+
+    private void enableFullscreenSet() {
+        if (service() == null) {
+            toast("框架未连接，设置不会生效");
+            return;
+        }
+        prefs().edit()
+                .putBoolean(Features.COVER_FULLSCREEN, true)
+                .putBoolean(Features.COVER_TOP_GAP, true)
+                .putBoolean(Features.ALLOW_ALL_COVER_APPS, true)
+                .apply();
+        toast("已开启；已打开的外屏应用需重开生效");
+        render();
     }
 
     private void resetAll() {

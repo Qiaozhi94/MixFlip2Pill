@@ -25,6 +25,8 @@ public final class SystemServerEntry extends XposedModule {
     private static final String[] BLOCK_METHODS = {"isInterceptList", "isAppBlockedOnFoldOuter"};
 
     private volatile boolean allowAll = Features.ALLOW_ALL_COVER_APPS_DEFAULT;
+    private volatile boolean fullscreen = Features.COVER_FULLSCREEN_DEFAULT;
+    private volatile boolean topGap = Features.COVER_TOP_GAP_DEFAULT;
     private SharedPreferences prefs;
     // 远程配置只持有监听器的弱引用
     private final SharedPreferences.OnSharedPreferenceChangeListener prefsListener = (sp, key) -> reload();
@@ -69,6 +71,12 @@ public final class SystemServerEntry extends XposedModule {
             log(Log.INFO, TAG, "waiting for system ready");
         } catch (Throwable t) {
             log(Log.ERROR, TAG, "system ready hook failed", t);
+        }
+        // 全屏的 Hook 要在第一个窗口出现前装好；配置在系统就绪前先用默认值
+        try {
+            new CoverFullscreen(this, () -> fullscreen, () -> fullscreen && topGap).install(loader);
+        } catch (Throwable t) {
+            log(Log.ERROR, TAG, "cover fullscreen hooks failed", t);
         }
     }
 
@@ -142,6 +150,8 @@ public final class SystemServerEntry extends XposedModule {
 
     private void reload() {
         allowAll = Features.allowAllCoverApps(prefs);
-        log(Log.INFO, TAG, "allowAllCoverApps=" + allowAll);
+        fullscreen = Features.coverFullscreen(prefs);
+        topGap = Features.coverTopGap(prefs);
+        log(Log.INFO, TAG, "allowAllCoverApps=" + allowAll + " coverFullscreen=" + fullscreen + " coverTopGap=" + topGap);
     }
 }

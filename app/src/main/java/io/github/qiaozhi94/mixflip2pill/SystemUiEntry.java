@@ -26,9 +26,14 @@ public final class SystemUiEntry extends XposedModule {
     private boolean hooked;
     private SharedPreferences prefs;
     private volatile boolean directOpen = Features.DIRECT_OPEN_NOTIFICATIONS_DEFAULT;
+    private volatile boolean fullscreen = Features.COVER_FULLSCREEN_DEFAULT;
+    private final StatusBarMask mask = new StatusBarMask(() -> fullscreen, main);
     // 远程配置只持有监听器的弱引用
-    private final SharedPreferences.OnSharedPreferenceChangeListener prefsListener =
-            (sp, key) -> directOpen = Features.directOpenNotifications(sp);
+    private final SharedPreferences.OnSharedPreferenceChangeListener prefsListener = (sp, key) -> {
+        directOpen = Features.directOpenNotifications(sp);
+        fullscreen = Features.coverFullscreen(sp);
+        mask.refresh();
+    };
 
     @Override
     public void onPackageReady(PackageReadyParam param) {
@@ -45,9 +50,15 @@ public final class SystemUiEntry extends XposedModule {
         prefs = remotePreferences();
         if (prefs != null) {
             directOpen = Features.directOpenNotifications(prefs);
+            fullscreen = Features.coverFullscreen(prefs);
             prefs.registerOnSharedPreferenceChangeListener(prefsListener);
         }
         NotificationDirectOpen.install(this, param.getClassLoader(), () -> directOpen);
+        try {
+            mask.install(this);
+        } catch (Throwable t) {
+            Log.e(TAG, "status bar mask failed", t);
+        }
 
         try {
             Method onCreate = Instrumentation.class.getDeclaredMethod("callApplicationOnCreate", Application.class);
@@ -78,6 +89,13 @@ public final class SystemUiEntry extends XposedModule {
         try {
             overlay = new PillOverlay(app, prefs);
             overlay.start();
+            // 开合时显示 0 在内外屏之间切换，状态栏遮罩跟着重新判断
+            app.getSystemService(android.hardware.display.DisplayManager.class).registerDisplayListener(
+                    new android.hardware.display.DisplayManager.DisplayListener() {
+                        @Override public void onDisplayAdded(int id) { mask.refresh(); }
+                        @Override public void onDisplayRemoved(int id) { mask.refresh(); }
+                        @Override public void onDisplayChanged(int id) { mask.refresh(); }
+                    }, main);
         } catch (Throwable t) {
             Log.e(TAG, "overlay start failed", t);
         }
