@@ -12,7 +12,10 @@
 ## 第一批：必做（完成后可卸载 MixFlip2Cover 的状态圈）
 
 1. 右列：药丸线、竖条三角、三处文字（[design.md](design.md)）。
-2. 外屏应用全屏去留白：顶部只留 30 px，展开内屏后恢复；声明了 `miui.supportFlipFullScreen=0` 的页面保留原生布局。
+2. 外屏应用全屏去留白：顶部只留 30 px，展开内屏后恢复；声明了 `miui.supportFlipFullScreen=0` 的页面保留原生布局。✅ 2026-11-29 实现并真机验证：
+   - system_server：外屏上的普通应用窗口按「请求隐藏状态栏」处理（`getRequestedVisibleTypes` 去掉 statusBars），发给应用的状态栏来源压到顶部 30 px（外屏桌面 0）；`miui.supportFlipFullScreen=0` 的原生页面不改；展开后自动恢复。实测「设置」拿到 `statusBars top=30`。
+   - 系统界面：小米外屏状态栏不跟随隐藏控制，合上时把状态栏根视图不透明度强制为 0，展开恢复。实测状态栏消失、顶边下拉仍能拉出通知栏。
+   - 待观察：原生外屏页面的状态栏也被遮住；遮罩期间缩小状态栏触摸区域的改写未见生效（普通应用场景下状态栏窗口不可见、不挡点按，暂无影响）。
 3. 输入法：正握时避开右下角镜头；**倒置握持时铺满镜头下方整条横向区域**（见下节）。
 4. 外屏打开所有应用：解除「请展开内屏继续操作」的拦截。✅ 2026-11-29 实现：system_server 里 Hook `AppContinuityRouterImpl.isInterceptList / isAppBlockedOnFoldOuter`（类在运行时加载的 `miui-appcompat.appcontinuity.jar`，经 `AppContinuityRouterStub.get()` 取实现类），开关经远程配置即时生效；真机已确认 Hook 装上、开关同步。锁屏下无法观察放行效果，放行时会写一条 `MF2P.System: unblocked <包名>` 日志用于核对。
 5. 外屏点击通知直接打开，不再弹「在内屏查看」。✅ 2026-11-29 实现：普通应用的通知由系统界面经 continuity 服务问 `ContinuityManagerService.isInterceptActivity`，在 system_server 里随「外屏打开所有应用」一起放行；经小米推送（xmsf）送达的通知查的是系统界面 `NotificationSettingsManager.mContinuityPackagesWhiteList`，换成开关打开时全部放行的包装（构造与 `onCloudDataUpdated` 后重新包装）。真机已确认两端 Hook 装上；点击效果待在外屏实际使用时核对。
