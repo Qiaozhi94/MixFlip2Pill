@@ -20,6 +20,13 @@ final class Features {
     static final boolean COVER_TOP_GAP_DEFAULT = true;
     static final int COVER_TOP_GAP_PX = 30;
 
+    /** 输入法：正握（镜头在右下）时键盘只占镜头左侧 810 px。 */
+    static final String IME_AVOID_LENS = "feature.imeAvoidLens";
+    static final boolean IME_AVOID_LENS_DEFAULT = true;
+    /** 输入法：倒置（镜头在左上）时键盘铺满镜头下方 1208 × 664 的横向区域。 */
+    static final String IME_FILL_BAND = "feature.imeFillBand";
+    static final boolean IME_FILL_BAND_DEFAULT = true;
+
     private Features() {}
 
     static boolean allowAllCoverApps(SharedPreferences p) {
@@ -37,5 +44,13 @@ final class Features {
 
     static boolean coverTopGap(SharedPreferences p) {
         return p == null ? COVER_TOP_GAP_DEFAULT : p.getBoolean(COVER_TOP_GAP, COVER_TOP_GAP_DEFAULT);
+    }
+
+    static boolean imeAvoidLens(SharedPreferences p) {
+        return p == null ? IME_AVOID_LENS_DEFAULT : p.getBoolean(IME_AVOID_LENS, IME_AVOID_LENS_DEFAULT);
+    }
+
+    static boolean imeFillBand(SharedPreferences p) {
+        return p == null ? IME_FILL_BAND_DEFAULT : p.getBoolean(IME_FILL_BAND, IME_FILL_BAND_DEFAULT);
     }
 }

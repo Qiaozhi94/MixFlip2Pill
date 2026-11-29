@@ -447,8 +447,10 @@ public final class MainActivity extends Activity {
 
         page.addView(ui.section("输入法"));
         g = ui.group();
-        g.addView(ui.row(Icons.Kind.KEYBOARD, "正握时避开右下镜头", "键盘只占镜头左侧 810 px 宽", B1, ui.toggle(false)));
-        g.addView(ui.row(Icons.Kind.ROTATE, "倒置时铺满镜头下方", "倒置握持时键盘铺满镜头下方 1208 × 664 的横向区域", B1, ui.toggle(false)));
+        g.addView(ui.row(Icons.Kind.KEYBOARD, "正握时避开右下镜头", "键盘只占镜头左侧 810 px 宽；下次弹出键盘或转屏时生效", null,
+                featureToggle(Features.IME_AVOID_LENS, Features.IME_AVOID_LENS_DEFAULT)));
+        g.addView(ui.row(Icons.Kind.ROTATE, "倒置时铺满镜头下方", "倒置握持时键盘铺满镜头下方 1208 × 664 的横向区域", null,
+                featureToggle(Features.IME_FILL_BAND, Features.IME_FILL_BAND_DEFAULT)));
         g.addView(ui.row(Icons.Kind.KEYBOARD, "外屏键盘参数微调", "缩放 · 高度上限 664 px · 镜头避让", B1, ui.pillButton("选择", null)));
         g.addView(ui.row(Icons.Kind.CARD, "键盘弹出时隐藏卡片", "键盘与卡片重叠时自动隐藏，收起后恢复", B1, ui.toggle(false)));
         g.addView(ui.row(Icons.Kind.KEYBOARD, "第三方输入法适配", "微信输入法、Gboard、百度、讯飞等在外屏可用，并绕过系统强制切回搜狗", B3, ui.toggle(false)));

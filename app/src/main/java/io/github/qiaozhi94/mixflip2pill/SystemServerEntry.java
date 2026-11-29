@@ -27,6 +27,8 @@ public final class SystemServerEntry extends XposedModule {
     private volatile boolean allowAll = Features.ALLOW_ALL_COVER_APPS_DEFAULT;
     private volatile boolean fullscreen = Features.COVER_FULLSCREEN_DEFAULT;
     private volatile boolean topGap = Features.COVER_TOP_GAP_DEFAULT;
+    private volatile boolean imeAvoidLens = Features.IME_AVOID_LENS_DEFAULT;
+    private volatile boolean imeFillBand = Features.IME_FILL_BAND_DEFAULT;
     private SharedPreferences prefs;
     // 远程配置只持有监听器的弱引用
     private final SharedPreferences.OnSharedPreferenceChangeListener prefsListener = (sp, key) -> reload();
@@ -77,6 +79,11 @@ public final class SystemServerEntry extends XposedModule {
             new CoverFullscreen(this, () -> fullscreen, () -> fullscreen && topGap).install(loader);
         } catch (Throwable t) {
             log(Log.ERROR, TAG, "cover fullscreen hooks failed", t);
+        }
+        try {
+            new CoverImeArea(this, () -> imeAvoidLens, () -> imeFillBand).install(loader);
+        } catch (Throwable t) {
+            log(Log.ERROR, TAG, "cover ime area hook failed", t);
         }
     }
 
@@ -152,6 +159,9 @@ public final class SystemServerEntry extends XposedModule {
         allowAll = Features.allowAllCoverApps(prefs);
         fullscreen = Features.coverFullscreen(prefs);
         topGap = Features.coverTopGap(prefs);
-        log(Log.INFO, TAG, "allowAllCoverApps=" + allowAll + " coverFullscreen=" + fullscreen + " coverTopGap=" + topGap);
+        imeAvoidLens = Features.imeAvoidLens(prefs);
+        imeFillBand = Features.imeFillBand(prefs);
+        log(Log.INFO, TAG, "allowAllCoverApps=" + allowAll + " coverFullscreen=" + fullscreen + " coverTopGap=" + topGap
+                + " imeAvoidLens=" + imeAvoidLens + " imeFillBand=" + imeFillBand);
     }
 }
