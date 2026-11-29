@@ -22,6 +22,13 @@ public final class SystemUiEntry extends XposedModule {
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private PillOverlay overlay;
+    /** 系统界面进程里 onPackageReady 会因类加载器更新再回调一次，只在第一次安装 Hook。 */
+    private boolean hooked;
+    private SharedPreferences prefs;
+    private volatile boolean directOpen = Features.DIRECT_OPEN_NOTIFICATIONS_DEFAULT;
+    // 远程配置只持有监听器的弱引用
+    private final SharedPreferences.OnSharedPreferenceChangeListener prefsListener =
+            (sp, key) -> directOpen = Features.directOpenNotifications(sp);
 
     @Override
     public void onPackageReady(PackageReadyParam param) {
@@ -32,6 +39,15 @@ public final class SystemUiEntry extends XposedModule {
         }
         // 系统界面在应用分身用户（u999）下还有一个进程，只在主用户里工作
         if (Process.myUid() / 100000 != 0) return;
+        if (hooked) return;
+        hooked = true;
+
+        prefs = remotePreferences();
+        if (prefs != null) {
+            directOpen = Features.directOpenNotifications(prefs);
+            prefs.registerOnSharedPreferenceChangeListener(prefsListener);
+        }
+        NotificationDirectOpen.install(this, param.getClassLoader(), () -> directOpen);
 
         try {
             Method onCreate = Instrumentation.class.getDeclaredMethod("callApplicationOnCreate", Application.class);
@@ -60,7 +76,7 @@ public final class SystemUiEntry extends XposedModule {
     private void startOverlay(Application app) {
         if (overlay != null) return;
         try {
-            overlay = new PillOverlay(app, remotePreferences());
+            overlay = new PillOverlay(app, prefs);
             overlay.start();
         } catch (Throwable t) {
             Log.e(TAG, "overlay start failed", t);

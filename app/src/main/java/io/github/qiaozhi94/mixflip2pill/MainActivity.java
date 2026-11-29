@@ -434,7 +434,8 @@ public final class MainActivity extends Activity {
         g = ui.group();
         g.addView(ui.row(Icons.Kind.GRID, "外屏打开所有应用", "解除「展开到内屏继续操作」限制，设置等应用可直接在外屏打开；需「系统框架」作用域",
                 null, featureToggle(Features.ALLOW_ALL_COVER_APPS, Features.ALLOW_ALL_COVER_APPS_DEFAULT)));
-        g.addView(ui.row(Icons.Kind.DOC, "外屏通知直接打开", "点击通知不再弹「在内屏查看」，直接在外屏打开对应应用", B1, ui.toggle(false)));
+        g.addView(ui.row(Icons.Kind.DOC, "外屏通知直接打开", "点击通知不再弹「在内屏查看」，直接在外屏打开；普通应用的通知随上一项一起放行",
+                null, featureToggle(Features.DIRECT_OPEN_NOTIFICATIONS, Features.DIRECT_OPEN_NOTIFICATIONS_DEFAULT)));
         ui.finishGroup(g);
         page.addView(g);
 

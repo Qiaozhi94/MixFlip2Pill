@@ -101,8 +101,33 @@ public final class SystemServerEntry extends XposedModule {
                 });
             }
             log(Log.INFO, TAG, "cover app interception hooks installed on " + impl.getClass().getName());
+            hookNotificationIntercept(impl.getClass().getClassLoader());
         } catch (Throwable t) {
             log(Log.ERROR, TAG, "cover app interception hooks failed", t);
+        }
+    }
+
+    /**
+     * 系统界面点外屏通知前，经 continuity 服务问 {@code isInterceptActivity(ComponentName, String)}，
+     * 为真就弹「在内屏查看」。应用既然已允许在外屏打开，这里一并放行。
+     */
+    private void hookNotificationIntercept(ClassLoader continuityLoader) {
+        try {
+            Class<?> service = continuityLoader.loadClass("com.android.server.wm.ContinuityManagerService");
+            Method m = service.getDeclaredMethod("isInterceptActivity", android.content.ComponentName.class, String.class);
+            hook(m).intercept(chain -> {
+                Object blocked = chain.proceed();
+                if (!allowAll || !Boolean.TRUE.equals(blocked)) return blocked;
+                Object component = chain.getArg(0);
+                String pkg = component instanceof android.content.ComponentName cn ? cn.getPackageName() : "?";
+                if (loggedUnblocks.add("isInterceptActivity/" + pkg)) {
+                    log(Log.INFO, TAG, "unblocked " + pkg + " (isInterceptActivity)");
+                }
+                return Boolean.FALSE;
+            });
+            log(Log.INFO, TAG, "notification intercept hook installed");
+        } catch (Throwable t) {
+            log(Log.ERROR, TAG, "notification intercept hook failed", t);
         }
     }
 
