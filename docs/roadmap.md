@@ -15,7 +15,7 @@
 2. 外屏应用全屏去留白：顶部只留 30 px，展开内屏后恢复；声明了 `miui.supportFlipFullScreen=0` 的页面保留原生布局。
 3. 输入法：正握时避开右下角镜头；**倒置握持时铺满镜头下方整条横向区域**（见下节）。
 4. 外屏打开所有应用：解除「请展开内屏继续操作」的拦截。✅ 2026-11-29 实现：system_server 里 Hook `AppContinuityRouterImpl.isInterceptList / isAppBlockedOnFoldOuter`（类在运行时加载的 `miui-appcompat.appcontinuity.jar`，经 `AppContinuityRouterStub.get()` 取实现类），开关经远程配置即时生效；真机已确认 Hook 装上、开关同步。锁屏下无法观察放行效果，放行时会写一条 `MF2P.System: unblocked <包名>` 日志用于核对。
-5. 外屏点击通知直接打开，不再弹「在内屏查看」。
+5. 外屏点击通知直接打开，不再弹「在内屏查看」。✅ 2026-11-29 实现：普通应用的通知由系统界面经 continuity 服务问 `ContinuityManagerService.isInterceptActivity`，在 system_server 里随「外屏打开所有应用」一起放行；经小米推送（xmsf）送达的通知查的是系统界面 `NotificationSettingsManager.mContinuityPackagesWhiteList`，换成开关打开时全部放行的包装（构造与 `onCloudDataUpdated` 后重新包装）。真机已确认两端 Hook 装上；点击效果待在外屏实际使用时核对。
 
 ### 倒置握持时的输入法
 
