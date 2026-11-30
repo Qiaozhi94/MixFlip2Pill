@@ -47,6 +47,14 @@ final class CoverGeometry {
     static final int WINDOW_RIGHT = WIDTH;
     static final int WINDOW_BOTTOM = HEIGHT;
 
+    /**
+     * 倒置握持（ROTATION_180）：镜头在左上。线条按正握的画法左右镜像、再上移 {@link #INVERT_DY}，
+     * 正好对上倒置后的镜头（上镜头 y 834 → 198）；药丸窗口在左上，大小与正握相同。
+     */
+    static final float INVERT_DY = TOP_LENS_Y - (HEIGHT - BOTTOM_LENS_Y);
+    static final int INVERTED_WINDOW_LEFT = WIDTH - WINDOW_RIGHT;
+    static final int INVERTED_WINDOW_TOP = 0;
+
     private CoverGeometry() {}
 
     /** 外屏的物理分辨率是 1208 × 1392（横竖任一方向），内屏是 1224 × 2912。 */

@@ -5,6 +5,7 @@ import android.app.WallpaperManager;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.PixelFormat;
+import android.graphics.Rect;
 import android.hardware.display.DisplayManager;
 import android.os.Handler;
 import android.os.Looper;
@@ -15,7 +16,7 @@ import android.view.Surface;
 import android.view.WindowManager;
 
 /**
- * 在系统界面进程里管理外屏上的药丸悬浮窗：外屏点亮且正握时显示，其余情况移除。
+ * 在系统界面进程里管理外屏上的药丸悬浮窗：外屏点亮且正握或倒置（转 180°）时显示，转方向时按新位置重建，横屏时移除。
  * 窗口只显示、不接收触摸，不影响下拉通知等手势。
  */
 final class PillOverlay {
@@ -28,6 +29,7 @@ final class PillOverlay {
     private WindowManager windowManager;
     private PillView view;
     private int attachedDisplayId = Display.INVALID_DISPLAY;
+    private int attachedRotation = Surface.ROTATION_0;
     private final FaceDataSource dataSource;
     private FaceData latest;
     private final SharedPreferences prefs;
@@ -100,7 +102,7 @@ final class PillOverlay {
             config = PillConfig.DEFAULT;
         }
         if (view != null) {
-            if (config.wallpaper == PillConfig.Wallpaper.AUTO) sampler.start(view);
+            if (config.wallpaper == PillConfig.Wallpaper.AUTO) sampler.start(view, windowRect(attachedRotation));
             else sampler.stop();
         }
         applyConfig();
@@ -135,12 +137,12 @@ final class PillOverlay {
             Display cover = findCover();
             boolean show = cover != null
                     && cover.getState() == Display.STATE_ON
-                    && cover.getRotation() == Surface.ROTATION_0;
+                    && (cover.getRotation() == Surface.ROTATION_0 || cover.getRotation() == Surface.ROTATION_180);
             if (!show) {
                 detach();
                 return;
             }
-            if (view != null && attachedDisplayId == cover.getDisplayId()) return;
+            if (view != null && attachedDisplayId == cover.getDisplayId() && attachedRotation == cover.getRotation()) return;
             detach();
             attach(cover);
         } catch (RuntimeException e) {
@@ -164,8 +166,10 @@ final class PillOverlay {
                         | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
                 PixelFormat.TRANSLUCENT);
         p.gravity = Gravity.TOP | Gravity.LEFT;
-        p.x = CoverGeometry.WINDOW_LEFT;
-        p.y = CoverGeometry.WINDOW_TOP;
+        int rotation = cover.getRotation();
+        Rect window = windowRect(rotation);
+        p.x = window.left;
+        p.y = window.top;
         // 镜头所在的整块都被系统声明为挖孔，必须允许画进挖孔区
         p.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
         p.setFitInsetsTypes(0);
@@ -173,17 +177,30 @@ final class PillOverlay {
         // （mGlobalScale=0.8，2026-11-28），整条药丸会缩到左侧核心区里。
 
         PillView next = new PillView(windowContext);
+        next.setInverted(rotation == Surface.ROTATION_180);
         next.setConfig(config, lightWallpaper());
         if (latest != null) next.setData(latest);
         if (config.wallpaper == PillConfig.Wallpaper.AUTO) {
             // 窗口加上后才有图层可排除，稍后再开始取样
-            main.postDelayed(() -> { if (view == next) sampler.start(next); }, 500);
+            main.postDelayed(() -> { if (view == next) sampler.start(next, window); }, 500);
         }
         wm.addView(next, p);
         windowManager = wm;
         view = next;
         attachedDisplayId = cover.getDisplayId();
+        attachedRotation = rotation;
         Log.i(TAG, "attached to display " + attachedDisplayId);
+    }
+
+    /** 药丸窗口在屏幕上的位置：正握在右下，倒置（镜头转到左上）在左上。大小相同。 */
+    private static Rect windowRect(int rotation) {
+        int w = CoverGeometry.WINDOW_RIGHT - CoverGeometry.WINDOW_LEFT;
+        int h = CoverGeometry.WINDOW_BOTTOM - CoverGeometry.WINDOW_TOP;
+        if (rotation == Surface.ROTATION_180) {
+            return new Rect(CoverGeometry.INVERTED_WINDOW_LEFT, CoverGeometry.INVERTED_WINDOW_TOP,
+                    CoverGeometry.INVERTED_WINDOW_LEFT + w, CoverGeometry.INVERTED_WINDOW_TOP + h);
+        }
+        return new Rect(CoverGeometry.WINDOW_LEFT, CoverGeometry.WINDOW_TOP, CoverGeometry.WINDOW_RIGHT, CoverGeometry.WINDOW_BOTTOM);
     }
 
     private void detach() {

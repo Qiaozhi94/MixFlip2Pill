@@ -23,7 +23,8 @@ final class BackgroundSampler {
     private static final long PERIOD_MS = 3000;
     private static final float TO_LIGHT = 0.62f;
     private static final float TO_DARK = 0.50f;
-    private static final Rect AREA = new Rect(CoverGeometry.WINDOW_LEFT, CoverGeometry.WINDOW_TOP,
+    /** 取样区域：药丸窗口所在的那一块（正握右下、倒置左上）。 */
+    private volatile Rect area = new Rect(CoverGeometry.WINDOW_LEFT, CoverGeometry.WINDOW_TOP,
             CoverGeometry.WIDTH, CoverGeometry.HEIGHT);
 
     private final Handler main;
@@ -40,8 +41,9 @@ final class BackgroundSampler {
     }
 
     /** 开始周期取样；overlay 是药丸视图，用来在截图里排除它自己。 */
-    void start(View overlay) {
+    void start(View overlay, Rect window) {
         this.overlay = overlay;
+        this.area = new Rect(window);
         if (thread == null) {
             thread = new HandlerThread("MF2P-sampler");
             thread.start();
@@ -79,7 +81,7 @@ final class BackgroundSampler {
         if (overlay != null) worker.postDelayed(this::tick, PERIOD_MS);
     }
 
-    private static Float sample(View overlay) throws ReflectiveOperationException {
+    private Float sample(View overlay) throws ReflectiveOperationException {
         Object root = View.class.getMethod("getViewRootImpl").invoke(overlay);
         if (root == null) return null;
         SurfaceControl own = (SurfaceControl) root.getClass().getMethod("getSurfaceControl").invoke(root);
@@ -87,7 +89,7 @@ final class BackgroundSampler {
 
         Class<?> builderClass = Class.forName("android.window.ScreenCaptureInternal$CaptureArgs$Builder");
         Object builder = builderClass.getDeclaredConstructor().newInstance();
-        builderClass.getMethod("setSourceCrop", Rect.class).invoke(builder, AREA);
+        builderClass.getMethod("setSourceCrop", Rect.class).invoke(builder, area);
         builderClass.getMethod("setFrameScale", float.class).invoke(builder, 0.05f);
         if (own != null && own.isValid()) {
             builderClass.getMethod("setExcludeLayers", SurfaceControl[].class).invoke(builder, (Object) new SurfaceControl[]{own});

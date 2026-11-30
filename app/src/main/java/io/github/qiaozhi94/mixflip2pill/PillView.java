@@ -48,6 +48,8 @@ final class PillView extends View {
     private PillConfig config = PillConfig.DEFAULT;
     private boolean light;
     private boolean preview;
+    /** 倒置握持：几何左右镜像并上移，文字仍正着排在靠屏幕内侧（右侧）。 */
+    private boolean inverted;
 
     PillView(Context context) {
         super(context);
@@ -81,6 +83,11 @@ final class PillView extends View {
         invalidate();
     }
 
+    void setInverted(boolean on) {
+        inverted = on;
+        invalidate();
+    }
+
     /** 设置页预览：按控件宽度等比缩放整块右列，并画壁纸底色和镜头。 */
     void setPreview(boolean on) {
         preview = on;
@@ -107,7 +114,11 @@ final class PillView extends View {
             canvas.scale(getWidth() / (float) (CoverGeometry.WINDOW_RIGHT - CoverGeometry.WINDOW_LEFT),
                     getWidth() / (float) (CoverGeometry.WINDOW_RIGHT - CoverGeometry.WINDOW_LEFT));
         }
-        canvas.translate(-CoverGeometry.WINDOW_LEFT, -CoverGeometry.WINDOW_TOP);
+        if (inverted) {
+            canvas.translate(-CoverGeometry.INVERTED_WINDOW_LEFT, -CoverGeometry.INVERTED_WINDOW_TOP);
+        } else {
+            canvas.translate(-CoverGeometry.WINDOW_LEFT, -CoverGeometry.WINDOW_TOP);
+        }
         if (preview) drawPreviewBackground(canvas);
         if (data != null) drawFace(canvas, data);
         if (SHOW_GUIDES) {
@@ -157,6 +168,12 @@ final class PillView extends View {
         float hBottom = bottom == null ? 0 : bottomW * k / 2 + TEXT_GAP;
         float hMiddle = middle == null ? 0 : middleW / 2 + MIDDLE_GAP;
 
+        // 线条与竖条按正握坐标画；倒置时整体镜像到左上
+        canvas.save();
+        if (inverted) {
+            canvas.translate(CoverGeometry.WIDTH, -CoverGeometry.INVERT_DY);
+            canvas.scale(-1f, 1f);
+        }
         // 上方长线：从左上字的右端出发，顺时针越过顶部到右中
         drawCornerLine(canvas, config.topLeft, d, battery, sTop + hTop,
                 PillPath.LENGTH + PillPath.RIGHT_MIDDLE - MEET_GAP);
@@ -173,20 +190,26 @@ final class PillView extends View {
             case DAY -> drawBars(canvas, d.dayFraction, middleColor);
             case NONE -> { }
         }
+        canvas.restore();
+
+        // 文字不镜像：倒置时排在右侧（上镜头右上、下镜头右下、右直边），仍正着读
+        float cx = inverted ? CoverGeometry.WIDTH - CoverGeometry.AXIS_X : CoverGeometry.AXIS_X;
+        float dy = inverted ? CoverGeometry.INVERT_DY : 0f;
 
         if (top != null) {
             text.setTextSize(topSize);
-            drawArcText(canvas, top, CoverGeometry.TOP_LENS_Y, TOP_LEFT_DEG, true,
+            drawArcText(canvas, top, cx, CoverGeometry.TOP_LENS_Y - dy, inverted ? 360 - TOP_LEFT_DEG : TOP_LEFT_DEG, true,
                     cornerColor(config.topLeft, battery));
         }
         if (bottom != null) {
             text.setTextSize(bottomSize);
-            drawArcText(canvas, bottom, CoverGeometry.BOTTOM_LENS_Y, BOTTOM_LEFT_DEG, false,
+            drawArcText(canvas, bottom, cx, CoverGeometry.BOTTOM_LENS_Y - dy,
+                    inverted ? 360 - BOTTOM_LEFT_DEG : BOTTOM_LEFT_DEG, false,
                     cornerColor(config.bottomLeft, battery));
         }
         if (middle != null) {
             text.setTextSize(middleSize);
-            drawSideText(canvas, middle, middleColor);
+            drawSideText(canvas, middle, middleColor, cx, dy);
         }
     }
 
@@ -317,13 +340,13 @@ final class PillView extends View {
      * 沿镜头外的圆弧排字。outward = true：顺时针排、字头朝外（上镜头左上）；
      * false：逆时针排、字头朝镜头（下镜头左下，从左往右读）。
      */
-    private void drawArcText(Canvas canvas, String s, float cy, float centerDeg, boolean outward, int color) {
+    private void drawArcText(Canvas canvas, String s, float cx, float cy, float centerDeg, boolean outward, int color) {
         float r = CoverGeometry.TEXT_RADIUS;
         float w = text.measureText(s);
         float spanDeg = (float) Math.toDegrees((w + 24) / r);
         // Android 的角度从 3 点钟方向起算，这里的角度从 12 点钟起算
         float start = outward ? centerDeg - spanDeg / 2 - 90 : centerDeg + spanDeg / 2 - 90;
-        oval.set(CoverGeometry.AXIS_X - r, cy - r, CoverGeometry.AXIS_X + r, cy + r);
+        oval.set(cx - r, cy - r, cx + r, cy + r);
         path.rewind();
         path.addArc(oval, start, outward ? spanDeg : -spanDeg);
         Paint.FontMetrics fm = text.getFontMetrics();
@@ -333,12 +356,12 @@ final class PillView extends View {
         canvas.drawTextOnPath(s, path, (arcLen - w) / 2, -(fm.ascent + fm.descent) / 2, text);
     }
 
-    /** 左直边正中竖排，从下往上读。 */
-    private void drawSideText(Canvas canvas, String s, int color) {
+    /** 内侧直边正中竖排：正握在左边、从下往上读；倒置在右边、从上往下读。字头都朝药丸外侧。 */
+    private void drawSideText(Canvas canvas, String s, int color, float cx, float dy) {
         Paint.FontMetrics fm = text.getFontMetrics();
         canvas.save();
-        canvas.translate(CoverGeometry.AXIS_X - PillPath.R, CoverGeometry.WAIST_Y);
-        canvas.rotate(-90);
+        canvas.translate(inverted ? cx + PillPath.R : cx - PillPath.R, CoverGeometry.WAIST_Y - dy);
+        canvas.rotate(inverted ? 90 : -90);
         text.setColor(color);
         text.setTextAlign(Paint.Align.CENTER);
         canvas.drawText(s, 0, -(fm.ascent + fm.descent) / 2, text);
