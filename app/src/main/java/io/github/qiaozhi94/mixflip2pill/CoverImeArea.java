@@ -15,7 +15,8 @@ import java.util.function.BooleanSupplier;
  * 所以只改容器就能让键盘按新的宽高重新排版，而不是被裁掉：
  * <ul>
  *   <li>正握（ROTATION_0，镜头在右下 x 810–1208）：边界 0..810 × 全高，340 dpi（约 381 dp 宽，手机布局）。</li>
- *   <li>倒置（ROTATION_180，镜头在左上 y 0–728）：边界为镜头下方 1208 × 664 的横向区域，380 dpi，横向布局。</li>
+ *   <li>倒置（ROTATION_180，镜头在左上 y 0–728）：键盘铺满镜头下方 1208 × 664 的横向区域，顶边贴镜头下沿
+ *       （区域顶边见 {@link #BAND_AREA_TOP}），380 dpi，按竖屏排版。</li>
  * </ul>
  * 只在父配置是外屏尺寸时生效；展开后父配置变成内屏，下次解析时自动恢复。
  */
@@ -23,8 +24,17 @@ final class CoverImeArea {
     private static final String TAG = "MF2P.Ime";
     static final int PORTRAIT_WIDTH = 810;
     static final int PORTRAIT_DPI = 340;
+    /** 镜头下沿：键盘顶边应贴在这里。 */
     static final int BAND_TOP = 728;
+    /**
+     * 输入法区域实际的顶边。谷歌键盘的高度按可用高度的比例算（实测竖屏排版约 75%、与密度基本无关），
+     * 区域若只给镜头下方的 664 px，键盘只有约 470 px 高。2026-11-30 实测谷歌键盘（默认键盘高度）：
+     * 区域顶边 502 → 键盘顶边 732，贴住镜头下沿 728。区域里键盘上方的部分是透明的，不接收触摸。
+     */
+    static final int BAND_AREA_TOP = 502;
     static final int BAND_DPI = 380;
+    /** 调试用：{@code setprop debug.mf2p.ime_band "<dpi>[,p|l[,<区域顶边 px>]]"} 覆盖倒置时的参数，下次转屏生效。 */
+    private static final String BAND_TUNING_PROP = "debug.mf2p.ime_band";
 
     private final XposedInterface x;
     private final BooleanSupplier avoidLens;
@@ -78,6 +88,16 @@ final class CoverImeArea {
         x.log(Log.INFO, TAG, "cover ime area hook installed");
     }
 
+    private static String systemProperty(String key) {
+        try {
+            Object v = Class.forName("android.os.SystemProperties").getMethod("get", String.class, String.class)
+                    .invoke(null, key, "");
+            return v == null ? "" : (String) v;
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
     private void adjust(Configuration resolved, Configuration parent) throws ReflectiveOperationException {
         Object parentWc = windowConfiguration.get(parent);
         Rect pb = (Rect) getBounds.invoke(parentWc);
@@ -90,11 +110,40 @@ final class CoverImeArea {
             area = new Rect(0, 0, PORTRAIT_WIDTH, CoverGeometry.HEIGHT);
             dpi = PORTRAIT_DPI;
         } else if (rotation == 2 && fillBand.getAsBoolean()) {
-            area = new Rect(0, BAND_TOP, CoverGeometry.WIDTH, CoverGeometry.HEIGHT);
+            area = new Rect(0, BAND_AREA_TOP, CoverGeometry.WIDTH, CoverGeometry.HEIGHT);
             dpi = BAND_DPI;
+            String tuning = systemProperty(BAND_TUNING_PROP);
+            // 横向排版时谷歌键盘被压扁；按竖屏排版，键盘比例正常
+            Integer orientation = Configuration.ORIENTATION_PORTRAIT;
+            if (!tuning.isEmpty()) {
+                String[] parts = tuning.split(",");
+                try {
+                    dpi = Integer.parseInt(parts[0].trim());
+                } catch (NumberFormatException ignored) {
+                    // 保留默认密度
+                }
+                if (parts.length > 1 && !parts[1].trim().isEmpty()) {
+                    orientation = parts[1].trim().startsWith("p")
+                            ? Configuration.ORIENTATION_PORTRAIT : Configuration.ORIENTATION_LANDSCAPE;
+                }
+                if (parts.length > 2) {
+                    try {
+                        area.top = Integer.parseInt(parts[2].trim());
+                    } catch (NumberFormatException ignored) {
+                        // 保留默认顶边
+                    }
+                }
+            }
+            apply(resolved, area, dpi);
+            if (orientation != null) resolved.orientation = orientation;
+            return;
         } else {
             return;
         }
+        apply(resolved, area, dpi);
+    }
+
+    private void apply(Configuration resolved, Rect area, int dpi) throws ReflectiveOperationException {
         Object wc = windowConfiguration.get(resolved);
         setBounds.invoke(wc, area);
         setAppBounds.invoke(wc, area);
