@@ -18,7 +18,7 @@
    - 待观察：原生外屏页面的状态栏也被遮住；遮罩期间缩小状态栏触摸区域的改写未见生效（普通应用场景下状态栏窗口不可见、不挡点按，暂无影响）。
 3. 输入法：正握时避开右下角镜头；**倒置握持时铺满镜头下方整条横向区域**（见下节）。
    - ✅ 正握（2026-11-29 真机验证，谷歌键盘）：system_server 改写输入法容器 `ImeContainer` 的解析配置为 0..810 × 全高、340 dpi（约 381 dp），键盘重排在镜头左侧，不裁切。
-   - ✅ 倒置（2026-11-30 真机验证，谷歌键盘）：容器设为镜头下方 1208 × 664、380 dpi、横向，键盘铺满整条横带、不压镜头。
+   - ✅ 倒置（2026-11-30 真机验证，谷歌键盘）：键盘铺满镜头下方横带、顶边贴镜头下沿（实测 732 vs 728）。谷歌键盘高度按可用高度的比例算，所以容器顶边上移到 y 502、380 dpi、按竖屏排版；容器里键盘上方透明不接收触摸。可用 `setprop debug.mf2p.ime_band "<dpi>,<p|l>,<顶边>"` 在线微调，下次转屏生效。
    - ✅ 合上时不再强制切回搜狗（CoverImeKeep，提前做了原第三批第 2 项）：跳过 `InputMethodManagerServiceImpl` 合上时改写默认输入法的回调；`SogouInputMethodSwitcher` 不再切回 / 过滤；兜底拦下 system_server 把默认输入法写成已停用输入法的操作。实测本机的改写其实来自 MixFlip2Cover 的 `CoverImeGuard.restoreStockCoverIme`（其「第三方输入法适配」关闭时每次转屏都把默认输入法写回搜狗），已被兜底拦下。
 4. 外屏打开所有应用：解除「请展开内屏继续操作」的拦截。✅ 2026-11-29 实现：system_server 里 Hook `AppContinuityRouterImpl.isInterceptList / isAppBlockedOnFoldOuter`（类在运行时加载的 `miui-appcompat.appcontinuity.jar`，经 `AppContinuityRouterStub.get()` 取实现类），开关经远程配置即时生效；真机已确认 Hook 装上、开关同步。锁屏下无法观察放行效果，放行时会写一条 `MF2P.System: unblocked <包名>` 日志用于核对。
 5. 外屏点击通知直接打开，不再弹「在内屏查看」。✅ 2026-11-29 实现：普通应用的通知由系统界面经 continuity 服务问 `ContinuityManagerService.isInterceptActivity`，在 system_server 里随「外屏打开所有应用」一起放行；经小米推送（xmsf）送达的通知查的是系统界面 `NotificationSettingsManager.mContinuityPackagesWhiteList`，换成开关打开时全部放行的包装（构造与 `onCloudDataUpdated` 后重新包装）。真机已确认两端 Hook 装上；点击效果待在外屏实际使用时核对。
