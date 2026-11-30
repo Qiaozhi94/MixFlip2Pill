@@ -9,7 +9,7 @@
 3. 设置 App（内容、颜色、字号）。✅ 2026-11-29 完成：按 MixFlip2Cover 的结构分首页 / 界面 / 功能 / 兼容四页，下面四批的功能全部列出，未实现的变淡并标注批次；「药丸与文字」子页可改三处内容、每项颜色（深 / 浅壁纸各一套）、字号、壁纸深浅，经 LSPosed 远程配置同步，外屏立即刷新。
 4. 依次完成下面四批功能。
 
-## 第一批：必做（完成后可卸载 MixFlip2Cover 的状态圈）
+## 第一批：必做（完成后可卸载 MixFlip2Cover 的状态圈） ✅ 2026-11-30 全部完成
 
 1. 右列：药丸线、竖条三角、三处文字（[design.md](design.md)）。
 2. 外屏应用全屏去留白：顶部只留 30 px，展开内屏后恢复；声明了 `miui.supportFlipFullScreen=0` 的页面保留原生布局。✅ 2026-11-29 实现并真机验证：
@@ -22,6 +22,9 @@
    - ✅ 合上时不再强制切回搜狗（CoverImeKeep，提前做了原第三批第 2 项）：跳过 `InputMethodManagerServiceImpl` 合上时改写默认输入法的回调；`SogouInputMethodSwitcher` 不再切回 / 过滤；兜底拦下 system_server 把默认输入法写成已停用输入法的操作。实测本机的改写其实来自 MixFlip2Cover 的 `CoverImeGuard.restoreStockCoverIme`（其「第三方输入法适配」关闭时每次转屏都把默认输入法写回搜狗），已被兜底拦下。
 4. 外屏打开所有应用：解除「请展开内屏继续操作」的拦截。✅ 2026-11-29 实现：system_server 里 Hook `AppContinuityRouterImpl.isInterceptList / isAppBlockedOnFoldOuter`（类在运行时加载的 `miui-appcompat.appcontinuity.jar`，经 `AppContinuityRouterStub.get()` 取实现类），开关经远程配置即时生效；真机已确认 Hook 装上、开关同步。锁屏下无法观察放行效果，放行时会写一条 `MF2P.System: unblocked <包名>` 日志用于核对。
 5. 外屏点击通知直接打开，不再弹「在内屏查看」。✅ 2026-11-29 实现：普通应用的通知由系统界面经 continuity 服务问 `ContinuityManagerService.isInterceptActivity`，在 system_server 里随「外屏打开所有应用」一起放行；经小米推送（xmsf）送达的通知查的是系统界面 `NotificationSettingsManager.mContinuityPackagesWhiteList`，换成开关打开时全部放行的包装（构造与 `onCloudDataUpdated` 后重新包装）。真机已确认两端 Hook 装上；点击效果待在外屏实际使用时核对。
+
+- 键盘弹出时隐藏卡片：按现在的布局不需要单独实现。正握时键盘在镜头左侧（0–810），不碰右列卡片；倒置时卡片落在键盘横带里，键盘窗口层级更高、直接盖住并接收触摸，键盘上方的透明区域不接收触摸（2026-11-30 依据真机截图核对）。
+- 外屏键盘参数微调（缩放、高度）挪到第二批；目前按谷歌键盘实测值固定。
 
 ### 倒置握持时的输入法
 
