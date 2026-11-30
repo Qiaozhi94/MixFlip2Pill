@@ -19,6 +19,11 @@ import java.util.function.BooleanSupplier;
  *       （区域顶边见 {@link #BAND_AREA_TOP}），380 dpi，按竖屏排版。</li>
  * </ul>
  * 只在父配置是外屏尺寸时生效；展开后父配置变成内屏，下次解析时自动恢复。
+ *
+ * <p>小米 ProcessCompat 会给输入法进程另行下发「固定宽高比」配置（外屏原始的 1208 宽、520 dpi），
+ * 和窗口的配置对不上，谷歌键盘就按错误的宽度排版（按键挤在左半边）。所以输入法进程下发配置
+ * （{@code WindowProcessController.dispatchConfiguration} / {@code getWindowProcessControllerConfig}）时
+ * 也补上同样的区域与密度。
  */
 final class CoverImeArea {
     private static final String TAG = "MF2P.Ime";
@@ -49,6 +54,14 @@ final class CoverImeArea {
     private Method setMaxBounds;
     private Method getResolved;
     private volatile boolean reportedFailure;
+    private Method getDisplayContent;
+    private Method getDisplayId;
+    private java.lang.reflect.Field hasImeService;
+
+    /** 显示 0 上当前生效的输入法区域；null 表示没有改写（展开、开关关闭或横屏）。 */
+    private volatile Rect activeArea;
+    private volatile int activeDpi;
+    private volatile int activeOrientation;
 
     CoverImeArea(XposedInterface x, BooleanSupplier avoidLens, BooleanSupplier fillBand) {
         this.x = x;
@@ -69,13 +82,31 @@ final class CoverImeArea {
         setMaxBounds = wc.getMethod("setMaxBounds", Rect.class);
         getResolved = cc.getDeclaredMethod("getResolvedOverrideConfiguration");
         getResolved.setAccessible(true);
+        Class<?> wcClass = cl.loadClass("com.android.server.wm.WindowContainer");
+        getDisplayContent = wcClass.getDeclaredMethod("getDisplayContent");
+        getDisplayContent.setAccessible(true);
+        getDisplayId = cl.loadClass("com.android.server.wm.DisplayContent").getDeclaredMethod("getDisplayId");
+        getDisplayId.setAccessible(true);
+        Class<?> wpc = cl.loadClass("com.android.server.wm.WindowProcessController");
+        hasImeService = wpc.getDeclaredField("mHasImeService");
+        hasImeService.setAccessible(true);
 
         x.hook(displayArea.getDeclaredMethod("resolveOverrideConfiguration", Configuration.class)).intercept(chain -> {
             Object r = chain.proceed();
             Object self = chain.getThisObject();
             if (imeContainer.isInstance(self)) {
                 try {
-                    adjust((Configuration) getResolved.invoke(self), (Configuration) chain.getArg(0));
+                    Object dc = getDisplayContent.invoke(self);
+                    boolean primary = dc != null && (int) getDisplayId.invoke(dc) == 0;
+                    Configuration resolved = (Configuration) getResolved.invoke(self);
+                    Rect applied = adjust(resolved, (Configuration) chain.getArg(0));
+                    if (primary) {
+                        if (applied != null) {
+                            activeDpi = resolved.densityDpi;
+                            activeOrientation = resolved.orientation;
+                        }
+                        activeArea = applied;
+                    }
                 } catch (Throwable t) {
                     if (!reportedFailure) {
                         reportedFailure = true;
@@ -84,6 +115,16 @@ final class CoverImeArea {
                 }
             }
             return r;
+        });
+        // 输入法进程的配置：补上与容器一致的区域和密度
+        x.hook(wpc.getDeclaredMethod("dispatchConfiguration", Configuration.class)).intercept(chain -> {
+            Configuration patched = patchForIme(chain.getThisObject(), (Configuration) chain.getArg(0));
+            return patched == null ? chain.proceed() : chain.proceed(new Object[]{patched});
+        });
+        x.hook(wpc.getDeclaredMethod("getWindowProcessControllerConfig")).intercept(chain -> {
+            Object r = chain.proceed();
+            Configuration patched = r instanceof Configuration c ? patchForIme(chain.getThisObject(), c) : null;
+            return patched == null ? r : patched;
         });
         x.log(Log.INFO, TAG, "cover ime area hook installed");
     }
@@ -98,11 +139,27 @@ final class CoverImeArea {
         }
     }
 
-    private void adjust(Configuration resolved, Configuration parent) throws ReflectiveOperationException {
+    /** 输入法进程的配置副本，补上当前区域；不需要改时返回 null。 */
+    private Configuration patchForIme(Object wpc, Configuration config) {
+        Rect area = activeArea;
+        if (area == null || config == null) return null;
+        try {
+            if (!hasImeService.getBoolean(wpc)) return null;
+            Configuration copy = new Configuration(config);
+            apply(copy, area, activeDpi);
+            copy.orientation = activeOrientation;
+            return copy;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    /** 改写容器配置；返回生效的区域，没改写时返回 null。 */
+    private Rect adjust(Configuration resolved, Configuration parent) throws ReflectiveOperationException {
         Object parentWc = windowConfiguration.get(parent);
         Rect pb = (Rect) getBounds.invoke(parentWc);
         boolean cover = (pb.width() == CoverGeometry.WIDTH && pb.height() == CoverGeometry.HEIGHT);
-        if (!cover) return;  // 只处理外屏竖向（ROTATION_0 / 180）；横屏系统本身不弹键盘
+        if (!cover) return null;  // 只处理外屏竖向（ROTATION_0 / 180）；横屏系统本身不弹键盘
         int rotation = (int) getRotation.invoke(parentWc);
         Rect area;
         int dpi;
@@ -136,11 +193,12 @@ final class CoverImeArea {
             }
             apply(resolved, area, dpi);
             if (orientation != null) resolved.orientation = orientation;
-            return;
+            return area;
         } else {
-            return;
+            return null;
         }
         apply(resolved, area, dpi);
+        return area;
     }
 
     private void apply(Configuration resolved, Rect area, int dpi) throws ReflectiveOperationException {
