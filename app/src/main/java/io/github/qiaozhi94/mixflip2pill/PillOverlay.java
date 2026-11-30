@@ -33,6 +33,12 @@ final class PillOverlay {
     private final SharedPreferences prefs;
     private PillConfig config = PillConfig.DEFAULT;
     private boolean wallpaperLight;
+    /** 实际取样到的药丸背景深浅；null 表示还没取样到，先用壁纸颜色提示。 */
+    private Boolean sampledLight;
+    private final BackgroundSampler sampler = new BackgroundSampler(main, light -> {
+        sampledLight = light;
+        applyConfig();
+    });
     // 远程配置只持有监听器的弱引用，必须存成字段
     private final SharedPreferences.OnSharedPreferenceChangeListener prefsListener =
             (sp, key) -> main.post(this::reloadConfig);
@@ -93,6 +99,10 @@ final class PillOverlay {
             Log.e(TAG, "read config failed", e);
             config = PillConfig.DEFAULT;
         }
+        if (view != null) {
+            if (config.wallpaper == PillConfig.Wallpaper.AUTO) sampler.start(view);
+            else sampler.stop();
+        }
         applyConfig();
     }
 
@@ -100,7 +110,7 @@ final class PillOverlay {
         return switch (config.wallpaper) {
             case LIGHT -> true;
             case DARK -> false;
-            case AUTO -> wallpaperLight;
+            case AUTO -> sampledLight != null ? sampledLight : wallpaperLight;
         };
     }
 
@@ -165,6 +175,10 @@ final class PillOverlay {
         PillView next = new PillView(windowContext);
         next.setConfig(config, lightWallpaper());
         if (latest != null) next.setData(latest);
+        if (config.wallpaper == PillConfig.Wallpaper.AUTO) {
+            // 窗口加上后才有图层可排除，稍后再开始取样
+            main.postDelayed(() -> { if (view == next) sampler.start(next); }, 500);
+        }
         wm.addView(next, p);
         windowManager = wm;
         view = next;
@@ -173,6 +187,7 @@ final class PillOverlay {
     }
 
     private void detach() {
+        sampler.stop();
         if (view == null) return;
         try {
             windowManager.removeViewImmediate(view);
