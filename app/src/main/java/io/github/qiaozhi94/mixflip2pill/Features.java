@@ -45,6 +45,13 @@ final class Features {
     static final java.util.Set<String> LENS_AWARE_ACTIVITIES = java.util.Set.of(
             "com.netease.cloudmusic/.activity.MiMiniPlayerActivity");
 
+    /**
+     * 镜头那一栏（应用被缩进左边 810 后剩下的信箱区）跟随应用底色，而不是系统默认的黑色。
+     * 对应 AOSP {@code LETTERBOX_BACKGROUND_APP_COLOR_BACKGROUND}。
+     */
+    static final String LETTERBOX_APP_COLOR = "feature.letterboxAppColor";
+    static final boolean LETTERBOX_APP_COLOR_DEFAULT = true;
+
     private Features() {}
 
     static boolean allowAllCoverApps(SharedPreferences p) {
@@ -83,6 +90,10 @@ final class Features {
     static boolean hideForLensAwareApps(SharedPreferences p) {
         return p == null ? HIDE_FOR_LENS_AWARE_APPS_DEFAULT
                 : p.getBoolean(HIDE_FOR_LENS_AWARE_APPS, HIDE_FOR_LENS_AWARE_APPS_DEFAULT);
+    }
+
+    static boolean letterboxAppColor(SharedPreferences p) {
+        return p == null ? LETTERBOX_APP_COLOR_DEFAULT : p.getBoolean(LETTERBOX_APP_COLOR, LETTERBOX_APP_COLOR_DEFAULT);
     }
 
     static boolean coverImeKeep(SharedPreferences p) {

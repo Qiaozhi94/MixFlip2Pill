@@ -35,6 +35,8 @@ public final class SystemServerEntry extends XposedModule {
     private final SharedPreferences.OnSharedPreferenceChangeListener prefsListener = (sp, key) -> reload();
     private boolean continuityHooked;
     private boolean installed;
+    private Object atms;
+    private volatile boolean letterboxAppColor = Features.LETTERBOX_APP_COLOR_DEFAULT;
     /** 每个「方法 + 包名」只记一次放行日志，供真机核对功能是否生效。 */
     private final Set<String> loggedUnblocks = ConcurrentHashMap.newKeySet();
     private Field recordPackage;
@@ -68,6 +70,7 @@ public final class SystemServerEntry extends XposedModule {
             Method ready = atms.getDeclaredMethod("onSystemReady");
             hook(ready).intercept(chain -> {
                 Object result = chain.proceed();
+                this.atms = chain.getThisObject();
                 onSystemReady(loader);
                 return result;
             });
@@ -149,6 +152,57 @@ public final class SystemServerEntry extends XposedModule {
         }
     }
 
+    private boolean letterboxApplied;
+
+    /**
+     * 信箱区背景：开 = 跟随应用底色（1 = LETTERBOX_BACKGROUND_APP_COLOR_BACKGROUND），关 = 恢复系统默认。
+     * 经 ATMS.mWindowManager 里的 AppCompatConfiguration 设置；系统就绪前 atms 为空，就绪后会再调一次。
+     */
+    private void applyLetterbox() {
+        if (atms == null) return;
+        try {
+            Object wms = field(atms, "mWindowManager");
+            Object config = null;
+            for (Class<?> k = wms.getClass(); k != null && config == null; k = k.getSuperclass()) {
+                for (Field f : k.getDeclaredFields()) {
+                    if (f.getType().getName().equals("com.android.server.wm.AppCompatConfiguration")) {
+                        f.setAccessible(true);
+                        config = f.get(wms);
+                        break;
+                    }
+                }
+            }
+            if (config == null) {
+                log(Log.WARN, TAG, "AppCompatConfiguration not found");
+                return;
+            }
+            // 这两个方法是包内可见的，要用 getDeclaredMethod
+            Method m = letterboxAppColor
+                    ? config.getClass().getDeclaredMethod("setLetterboxBackgroundTypeOverride", int.class)
+                    : config.getClass().getDeclaredMethod("resetLetterboxBackgroundType");
+            m.setAccessible(true);
+            if (letterboxAppColor) m.invoke(config, 1);
+            else m.invoke(config);
+            letterboxApplied = true;
+            log(Log.INFO, TAG, "letterbox background " + (letterboxAppColor ? "follows app color" : "reset to default"));
+        } catch (Throwable t) {
+            log(Log.ERROR, TAG, "letterbox background failed", t);
+        }
+    }
+
+    private static Object field(Object o, String name) throws ReflectiveOperationException {
+        for (Class<?> k = o.getClass(); k != null; k = k.getSuperclass()) {
+            try {
+                Field f = k.getDeclaredField(name);
+                f.setAccessible(true);
+                return f.get(o);
+            } catch (NoSuchFieldException ignored) {
+                // 往父类找
+            }
+        }
+        throw new NoSuchFieldException(name);
+    }
+
     private void noteUnblock(String method, Object record) {
         try {
             String pkg = String.valueOf(recordPackage.get(record));
@@ -165,6 +219,11 @@ public final class SystemServerEntry extends XposedModule {
         imeAvoidLens = Features.imeAvoidLens(prefs);
         imeFillBand = Features.imeFillBand(prefs);
         imeKeep = Features.coverImeKeep(prefs);
+        boolean lb = Features.letterboxAppColor(prefs);
+        if (lb != letterboxAppColor || !letterboxApplied) {
+            letterboxAppColor = lb;
+            applyLetterbox();
+        }
         log(Log.INFO, TAG, "allowAllCoverApps=" + allowAll + " coverFullscreen=" + fullscreen + " coverTopGap=" + topGap
                 + " imeAvoidLens=" + imeAvoidLens + " imeFillBand=" + imeFillBand + " imeKeep=" + imeKeep);
     }

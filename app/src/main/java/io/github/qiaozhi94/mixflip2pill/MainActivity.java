@@ -427,6 +427,8 @@ public final class MainActivity extends Activity {
                 featureToggle(Features.COVER_FULLSCREEN, Features.COVER_FULLSCREEN_DEFAULT)));
         g.addView(ui.row(Icons.Kind.SPARKLE, "应用顶栏去留白", "外屏应用顶部留白统一为 30 px（需同时开全屏）；原生适配外屏的页面不改", null,
                 featureToggle(Features.COVER_TOP_GAP, Features.COVER_TOP_GAP_DEFAULT)));
+        g.addView(ui.row(Icons.Kind.PALETTE, "镜头栏跟随应用底色", "应用缩在左侧时，右边镜头那一栏用应用的底色填充，而不是黑色", null,
+                featureToggle(Features.LETTERBOX_APP_COLOR, Features.LETTERBOX_APP_COLOR_DEFAULT)));
         g.addView(ui.row(Icons.Kind.SPARKLE, "一键开启全屏去留白", "同时开启外屏全屏、顶栏去留白与外屏打开所有应用", null,
                 ui.pillButton("开启", v -> enableFullscreenSet())));
         ui.finishGroup(g);
