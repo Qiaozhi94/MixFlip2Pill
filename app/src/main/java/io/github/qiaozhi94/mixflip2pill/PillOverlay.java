@@ -51,6 +51,16 @@ final class PillOverlay {
     /** 正在使用中的相机 id；非空且开关打开时隐藏药丸。 */
     private final Set<String> camerasInUse = new HashSet<>();
     private boolean cameraHide = Features.CAMERA_HIDE_PILL_DEFAULT;
+    /** 前台页面（system_server 报来的组件名）；在名单里且开关打开时隐藏药丸。 */
+    private String topActivity = "";
+    private boolean hideForLensAware = Features.HIDE_FOR_LENS_AWARE_APPS_DEFAULT;
+    private final android.content.BroadcastReceiver topReceiver = new android.content.BroadcastReceiver() {
+        @Override public void onReceive(Context c, android.content.Intent intent) {
+            String next = intent.getStringExtra(TopActivityReporter.EXTRA_COMPONENT);
+            topActivity = next == null ? "" : next;
+            applyVisibility();
+        }
+    };
     private final CameraManager.AvailabilityCallback cameraCallback = new CameraManager.AvailabilityCallback() {
         @Override public void onCameraUnavailable(String id) {
             camerasInUse.add(id);
@@ -125,6 +135,12 @@ final class PillOverlay {
             Log.e(TAG, "camera availability unavailable", e);
         }
         main.postDelayed(shiftTick, SHIFT_PERIOD_MS);
+        try {
+            appContext.registerReceiver(topReceiver, new android.content.IntentFilter(TopActivityReporter.ACTION),
+                    null, main, Context.RECEIVER_NOT_EXPORTED);
+        } catch (RuntimeException e) {
+            Log.e(TAG, "top activity receiver failed", e);
+        }
         reloadConfig();
         refresh();
     }
@@ -137,6 +153,7 @@ final class PillOverlay {
         try {
             config = prefs == null ? PillConfig.DEFAULT : PillConfig.fromMap(prefs.getAll());
             cameraHide = Features.cameraHidePill(prefs);
+            hideForLensAware = Features.hideForLensAwareApps(prefs);
             burnInShift = Features.burnInShift(prefs);
         } catch (RuntimeException e) {
             Log.e(TAG, "read config failed", e);
@@ -159,9 +176,14 @@ final class PillOverlay {
 
     private void applyVisibility() {
         if (view == null) return;
-        boolean hide = cameraHide && !camerasInUse.isEmpty();
+        boolean camera = cameraHide && !camerasInUse.isEmpty();
+        boolean lensAware = hideForLensAware && Features.LENS_AWARE_ACTIVITIES.contains(topActivity);
+        boolean hide = camera || lensAware;
         int next = hide ? View.INVISIBLE : View.VISIBLE;
-        if (view.getVisibility() != next) Log.i(TAG, hide ? "camera in use " + camerasInUse + ", pill hidden" : "pill shown");
+        if (view.getVisibility() != next) {
+            Log.i(TAG, !hide ? "pill shown" : camera ? "camera in use " + camerasInUse + ", pill hidden"
+                    : "lens-aware page " + topActivity + ", pill hidden");
+        }
         view.setVisibility(next);
     }
 

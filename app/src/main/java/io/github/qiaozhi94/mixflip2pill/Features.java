@@ -38,6 +38,13 @@ final class Features {
     static final String BURN_IN_SHIFT = "feature.burnInShift";
     static final boolean BURN_IN_SHIFT_DEFAULT = true;
 
+    /** 自己围着摄像头做了设计的外屏页面在前台时隐藏药丸（如网易云音乐外屏播放页）。 */
+    static final String HIDE_FOR_LENS_AWARE_APPS = "feature.hideForLensAwareApps";
+    static final boolean HIDE_FOR_LENS_AWARE_APPS_DEFAULT = true;
+    /** 这些页面会自己在镜头周围画东西，药丸叠上去会撞在一起。组件名用 flattenToShortString 的格式。 */
+    static final java.util.Set<String> LENS_AWARE_ACTIVITIES = java.util.Set.of(
+            "com.netease.cloudmusic/.activity.MiMiniPlayerActivity");
+
     private Features() {}
 
     static boolean allowAllCoverApps(SharedPreferences p) {
@@ -71,6 +78,11 @@ final class Features {
 
     static boolean burnInShift(SharedPreferences p) {
         return p == null ? BURN_IN_SHIFT_DEFAULT : p.getBoolean(BURN_IN_SHIFT, BURN_IN_SHIFT_DEFAULT);
+    }
+
+    static boolean hideForLensAwareApps(SharedPreferences p) {
+        return p == null ? HIDE_FOR_LENS_AWARE_APPS_DEFAULT
+                : p.getBoolean(HIDE_FOR_LENS_AWARE_APPS, HIDE_FOR_LENS_AWARE_APPS_DEFAULT);
     }
 
     static boolean coverImeKeep(SharedPreferences p) {

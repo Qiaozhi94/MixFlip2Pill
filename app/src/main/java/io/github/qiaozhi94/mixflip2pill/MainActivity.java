@@ -408,6 +408,8 @@ public final class MainActivity extends Activity {
         g.addView(ui.row(Icons.Kind.GESTURE, "下拉分区", "顶部左 1/3 下拉通知栏，右 2/3 下拉控制中心", B2, ui.toggle(false)));
         g.addView(ui.row(Icons.Kind.FULLSCREEN, "去掉通知栏顶部留白", "外屏通知栏从屏幕顶边开始", B2, ui.toggle(false)));
         g.addView(ui.row(Icons.Kind.ROTATE, "倒置握持时整体跟随旋转", "药丸、卡片、下拉手势随屏幕转 180°", B2, ui.toggle(false)));
+        g.addView(ui.row(Icons.Kind.PILL, "围着镜头设计的页面上隐藏药丸", "如网易云音乐外屏播放页：页面自己在镜头周围画了内容，药丸让开", null,
+                featureToggle(Features.HIDE_FOR_LENS_AWARE_APPS, Features.HIDE_FOR_LENS_AWARE_APPS_DEFAULT)));
         g.addView(ui.row(Icons.Kind.CAMERA, "相机使用中隐藏药丸", "外屏用后置镜头取景时药丸不压在画面上，用完恢复", null,
                 featureToggle(Features.CAMERA_HIDE_PILL, Features.CAMERA_HIDE_PILL_DEFAULT)));
         ui.finishGroup(g);

@@ -87,6 +87,7 @@ public final class SystemServerEntry extends XposedModule {
             log(Log.ERROR, TAG, "cover ime area hook failed", t);
         }
         new CoverImeKeep(this, () -> imeKeep).install(loader);
+        new TopActivityReporter(this).install(loader);
     }
 
     private synchronized void onSystemReady(ClassLoader loader) {
