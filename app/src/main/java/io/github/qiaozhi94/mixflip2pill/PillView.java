@@ -371,7 +371,8 @@ final class PillView extends View {
     private void drawSideText(Canvas canvas, String s, int color, float cx, float dy) {
         Paint.FontMetrics fm = text.getFontMetrics();
         canvas.save();
-        canvas.translate(inverted ? cx + PillPath.R : cx - PillPath.R, CoverGeometry.WAIST_Y - dy);
+        canvas.translate(inverted ? cx + PillPath.R - CoverGeometry.MIDDLE_TEXT_INSET
+                        : cx - PillPath.R + CoverGeometry.MIDDLE_TEXT_INSET, CoverGeometry.WAIST_Y - dy);
         canvas.rotate(inverted ? 90 : -90);
         text.setColor(color);
         text.setTextAlign(Paint.Align.CENTER);

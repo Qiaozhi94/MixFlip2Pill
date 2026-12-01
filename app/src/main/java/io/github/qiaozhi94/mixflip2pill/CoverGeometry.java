@@ -31,7 +31,8 @@ final class CoverGeometry {
     /** 竖条三角：每边根数、最靠中间一根离中心线的距离、间距、宽度；上下端离开孔 12 px。 */
     static final int BARS_PER_SIDE = 8;
     static final float BAR_FIRST_DX = 46f;
-    static final float BAR_SPACING = 15f;
+    /** 14 px（原 15）：最外一根收到 x 865，给左中的字往右挪留出位置。 */
+    static final float BAR_SPACING = 14f;
     static final float BAR_WIDTH = 8f;
     static final float BAR_BOUND_RADIUS = LENS_RADIUS + 12f;
 
@@ -40,6 +41,11 @@ final class CoverGeometry {
     static final float TOP_LEFT_MAX_WIDTH = 150f;
     static final float MIDDLE_LEFT_MAX_WIDTH = 150f;
     static final float BOTTOM_LEFT_MAX_WIDTH = 130f;
+    /**
+     * 左中竖排字的中心相对左直边（x 827）往药丸内侧挪的距离。居中在线上时字的外缘约 x 812，
+     * 离左边应用内容（x 810 以内）只有 2 px；挪 11 px 后中心 x 838，离应用约 13 px、离最外一根竖条约 8 px。
+     */
+    static final float MIDDLE_TEXT_INSET = 11f;
 
     /** 悬浮窗覆盖的区域：药丸外留出余量，避免描边被窗口边界裁掉。 */
     static final int WINDOW_LEFT = 810;
