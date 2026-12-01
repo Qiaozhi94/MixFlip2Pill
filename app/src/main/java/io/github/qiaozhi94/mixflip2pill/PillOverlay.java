@@ -5,6 +5,10 @@ import android.app.WallpaperManager;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.PixelFormat;
+import android.hardware.camera2.CameraManager;
+import android.view.View;
+import java.util.HashSet;
+import java.util.Set;
 import android.graphics.Rect;
 import android.hardware.display.DisplayManager;
 import android.os.Handler;
@@ -30,6 +34,34 @@ final class PillOverlay {
     private PillView view;
     private int attachedDisplayId = Display.INVALID_DISPLAY;
     private int attachedRotation = Surface.ROTATION_0;
+
+    /** 防烧屏微移：依次走过 3 × 3 范围里的这些偏移，每 {@link #SHIFT_PERIOD_MS} 换一次。 */
+    private static final int[][] SHIFTS = {{0, 0}, {1, 0}, {1, 1}, {0, 1}, {-1, 1}, {-1, 0}, {-1, -1}, {0, -1}, {1, -1}};
+    private static final long SHIFT_PERIOD_MS = 3 * 60 * 1000;
+    private int shiftIndex;
+    private boolean burnInShift = Features.BURN_IN_SHIFT_DEFAULT;
+    private final Runnable shiftTick = new Runnable() {
+        @Override public void run() {
+            shiftIndex = (shiftIndex + 1) % SHIFTS.length;
+            applyShift();
+            main.postDelayed(this, SHIFT_PERIOD_MS);
+        }
+    };
+
+    /** 正在使用中的相机 id；非空且开关打开时隐藏药丸。 */
+    private final Set<String> camerasInUse = new HashSet<>();
+    private boolean cameraHide = Features.CAMERA_HIDE_PILL_DEFAULT;
+    private final CameraManager.AvailabilityCallback cameraCallback = new CameraManager.AvailabilityCallback() {
+        @Override public void onCameraUnavailable(String id) {
+            camerasInUse.add(id);
+            applyVisibility();
+        }
+
+        @Override public void onCameraAvailable(String id) {
+            camerasInUse.remove(id);
+            applyVisibility();
+        }
+    };
     private final FaceDataSource dataSource;
     private FaceData latest;
     private final SharedPreferences prefs;
@@ -86,6 +118,13 @@ final class PillOverlay {
             Log.e(TAG, "wallpaper colors unavailable", e);
         }
         if (prefs != null) prefs.registerOnSharedPreferenceChangeListener(prefsListener);
+        try {
+            CameraManager cm = appContext.getSystemService(CameraManager.class);
+            if (cm != null) cm.registerAvailabilityCallback(cameraCallback, main);
+        } catch (RuntimeException e) {
+            Log.e(TAG, "camera availability unavailable", e);
+        }
+        main.postDelayed(shiftTick, SHIFT_PERIOD_MS);
         reloadConfig();
         refresh();
     }
@@ -97,6 +136,8 @@ final class PillOverlay {
     private void reloadConfig() {
         try {
             config = prefs == null ? PillConfig.DEFAULT : PillConfig.fromMap(prefs.getAll());
+            cameraHide = Features.cameraHidePill(prefs);
+            burnInShift = Features.burnInShift(prefs);
         } catch (RuntimeException e) {
             Log.e(TAG, "read config failed", e);
             config = PillConfig.DEFAULT;
@@ -116,8 +157,24 @@ final class PillOverlay {
         };
     }
 
+    private void applyVisibility() {
+        if (view == null) return;
+        boolean hide = cameraHide && !camerasInUse.isEmpty();
+        int next = hide ? View.INVISIBLE : View.VISIBLE;
+        if (view.getVisibility() != next) Log.i(TAG, hide ? "camera in use " + camerasInUse + ", pill hidden" : "pill shown");
+        view.setVisibility(next);
+    }
+
+    private void applyShift() {
+        if (view == null) return;
+        int[] s = burnInShift ? SHIFTS[shiftIndex] : SHIFTS[0];
+        view.setShift(s[0], s[1]);
+    }
+
     private void applyConfig() {
         if (view != null) view.setConfig(config, lightWallpaper());
+        applyVisibility();
+        applyShift();
     }
 
     private void onData(FaceData data) {
@@ -187,6 +244,8 @@ final class PillOverlay {
         wm.addView(next, p);
         windowManager = wm;
         view = next;
+        applyVisibility();
+        applyShift();
         attachedDisplayId = cover.getDisplayId();
         attachedRotation = rotation;
         Log.i(TAG, "attached to display " + attachedDisplayId);

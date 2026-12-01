@@ -31,6 +31,13 @@ final class Features {
     static final String COVER_IME_KEEP = "feature.coverImeKeep";
     static final boolean COVER_IME_KEEP_DEFAULT = true;
 
+    /** 相机使用中隐藏药丸：外屏用后置镜头取景时，药丸不压在画面上。 */
+    static final String CAMERA_HIDE_PILL = "feature.cameraHidePill";
+    static final boolean CAMERA_HIDE_PILL_DEFAULT = true;
+    /** 防烧屏微移：药丸整体每隔几分钟移动 1 px，在 3 × 3 的范围里循环。 */
+    static final String BURN_IN_SHIFT = "feature.burnInShift";
+    static final boolean BURN_IN_SHIFT_DEFAULT = true;
+
     private Features() {}
 
     static boolean allowAllCoverApps(SharedPreferences p) {
@@ -56,6 +63,14 @@ final class Features {
 
     static boolean imeFillBand(SharedPreferences p) {
         return p == null ? IME_FILL_BAND_DEFAULT : p.getBoolean(IME_FILL_BAND, IME_FILL_BAND_DEFAULT);
+    }
+
+    static boolean cameraHidePill(SharedPreferences p) {
+        return p == null ? CAMERA_HIDE_PILL_DEFAULT : p.getBoolean(CAMERA_HIDE_PILL, CAMERA_HIDE_PILL_DEFAULT);
+    }
+
+    static boolean burnInShift(SharedPreferences p) {
+        return p == null ? BURN_IN_SHIFT_DEFAULT : p.getBoolean(BURN_IN_SHIFT, BURN_IN_SHIFT_DEFAULT);
     }
 
     static boolean coverImeKeep(SharedPreferences p) {

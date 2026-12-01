@@ -379,7 +379,8 @@ public final class MainActivity extends Activity {
         LinearLayout g = ui.group();
         g.addView(ui.row(Icons.Kind.PILL, "药丸与文字", pillSummary(c), null, ui.pillButton("前往", v -> open(1, true))));
         g.addView(ui.row(Icons.Kind.SPARKLE, "单击 / 长按药丸动作", "无（仅展示状态）", B4, ui.pillButton("选择", null)));
-        g.addView(ui.row(Icons.Kind.ROTATE, "防烧屏微移", "静态的线和字定期移动 1–2 px", B2, ui.toggle(false)));
+        g.addView(ui.row(Icons.Kind.ROTATE, "防烧屏微移", "药丸整体每 3 分钟移动 1 px，在 3 × 3 的范围里循环", null,
+                featureToggle(Features.BURN_IN_SHIFT, Features.BURN_IN_SHIFT_DEFAULT)));
         ui.finishGroup(g);
         page.addView(g);
 
@@ -407,7 +408,8 @@ public final class MainActivity extends Activity {
         g.addView(ui.row(Icons.Kind.GESTURE, "下拉分区", "顶部左 1/3 下拉通知栏，右 2/3 下拉控制中心", B2, ui.toggle(false)));
         g.addView(ui.row(Icons.Kind.FULLSCREEN, "去掉通知栏顶部留白", "外屏通知栏从屏幕顶边开始", B2, ui.toggle(false)));
         g.addView(ui.row(Icons.Kind.ROTATE, "倒置握持时整体跟随旋转", "药丸、卡片、下拉手势随屏幕转 180°", B2, ui.toggle(false)));
-        g.addView(ui.row(Icons.Kind.CAMERA, "相机使用中", "隐藏药丸 / 显示隐私提示", B2, ui.pillButton("选择", null)));
+        g.addView(ui.row(Icons.Kind.CAMERA, "相机使用中隐藏药丸", "外屏用后置镜头取景时药丸不压在画面上，用完恢复", null,
+                featureToggle(Features.CAMERA_HIDE_PILL, Features.CAMERA_HIDE_PILL_DEFAULT)));
         ui.finishGroup(g);
         page.addView(g);
     }

@@ -50,6 +50,9 @@ final class PillView extends View {
     private boolean preview;
     /** 倒置握持：几何左右镜像并上移，文字仍正着排在靠屏幕内侧（右侧）。 */
     private boolean inverted;
+    /** 防烧屏微移的偏移量（px）。 */
+    private int shiftX;
+    private int shiftY;
 
     PillView(Context context) {
         super(context);
@@ -80,6 +83,13 @@ final class PillView extends View {
     void setConfig(PillConfig next, boolean lightWallpaper) {
         config = next;
         light = lightWallpaper;
+        invalidate();
+    }
+
+    void setShift(int dx, int dy) {
+        if (dx == shiftX && dy == shiftY) return;
+        shiftX = dx;
+        shiftY = dy;
         invalidate();
     }
 
@@ -120,6 +130,7 @@ final class PillView extends View {
             canvas.translate(-CoverGeometry.WINDOW_LEFT, -CoverGeometry.WINDOW_TOP);
         }
         if (preview) drawPreviewBackground(canvas);
+        else canvas.translate(shiftX, shiftY);
         if (data != null) drawFace(canvas, data);
         if (SHOW_GUIDES) {
             drawGuide(canvas, CoverGeometry.TOP_LENS_X, CoverGeometry.TOP_LENS_Y);
