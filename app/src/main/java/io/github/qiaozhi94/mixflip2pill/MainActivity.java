@@ -38,7 +38,8 @@ public final class MainActivity extends Activity {
     private static final String SYSTEMUI = "com.android.systemui";
     /** LSPosed 里系统框架（system_server）的作用域名。 */
     private static final String SYSTEM = "system";
-    private static final List<String> REQUIRED_SCOPE = List.of(SYSTEMUI, SYSTEM);
+    private static final String FLIPHOME = "com.miui.fliphome";
+    private static final List<String> REQUIRED_SCOPE = List.of(SYSTEMUI, SYSTEM, FLIPHOME);
     private static final String GITHUB = "https://github.com/Qiaozhi94/MixFlip2Pill";
     private static final String B1 = "第一批", B2 = "第二批", B3 = "第三批", B4 = "第四批";
     private static final String[] TAB_NAMES = {"首页", "界面", "功能", "兼容"};
@@ -319,9 +320,9 @@ public final class MainActivity extends Activity {
         TextView metaView = ui.text(meta, 14, ui.sub, false);
         metaView.setPadding(0, ui.dp(6), 0, 0);
         info.addView(metaView);
-        String desc = s == null ? "在 LSPosed 管理器里启用本模块，并勾选「系统界面」「系统框架」作用域。"
+        String desc = s == null ? "在 LSPosed 管理器里启用本模块，并勾选「系统界面」「系统框架」「外屏桌面」作用域。"
                 : scoped ? "外屏药丸已生效，改设置后外屏立即刷新。"
-                : "需要「系统界面」和「系统框架」两个作用域。";
+                : "需要「系统界面」「系统框架」「外屏桌面」三个作用域。";
         TextView descView = ui.text(desc, 14, ui.sub, false);
         descView.setPadding(0, ui.dp(10), ui.dp(8), 0);
         info.addView(descView);
@@ -342,7 +343,7 @@ public final class MainActivity extends Activity {
         fix.setGravity(Gravity.CENTER);
         fix.setPadding(ui.dp(16), ui.dp(13), ui.dp(16), ui.dp(13));
         fix.setOnClickListener(v -> {
-            if (scoped) toast("「系统界面」「系统框架」都已在作用域内");
+            if (scoped) toast("「系统界面」「系统框架」「外屏桌面」都已在作用域内");
             else requestScope();
         });
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
@@ -405,7 +406,8 @@ public final class MainActivity extends Activity {
 
         page.addView(ui.section("手势与握持"));
         g = ui.group();
-        g.addView(ui.row(Icons.Kind.GESTURE, "下拉分区", "顶部左 1/3 下拉通知栏，右 2/3 下拉控制中心", B2, ui.toggle(false)));
+        g.addView(ui.row(Icons.Kind.GESTURE, "下拉分区", "从卡片顶边也能下拉：右侧 2/3 控制中心，左侧 1/3 通知栏；需「外屏桌面」作用域", null,
+                featureToggle(Features.PULL_DOWN_ZONES, Features.PULL_DOWN_ZONES_DEFAULT)));
         g.addView(ui.row(Icons.Kind.FULLSCREEN, "去掉通知栏顶部留白", "外屏通知栏从屏幕顶边开始", B2, ui.toggle(false)));
         g.addView(ui.row(Icons.Kind.ROTATE, "倒置握持时整体跟随旋转", "药丸、卡片、下拉手势随屏幕转 180°", B2, ui.toggle(false)));
         g.addView(ui.row(Icons.Kind.PILL, "围着镜头设计的页面上隐藏药丸", "如网易云音乐外屏播放页：页面自己在镜头周围画了内容，药丸让开", null,

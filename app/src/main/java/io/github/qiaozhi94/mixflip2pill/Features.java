@@ -52,6 +52,10 @@ final class Features {
     static final String LETTERBOX_APP_COLOR = "feature.letterboxAppColor";
     static final boolean LETTERBOX_APP_COLOR_DEFAULT = true;
 
+    /** 下拉分区：外屏卡片不再抢顶边下拉，回到系统分区（右侧 2/3 控制中心，左侧 1/3 通知栏）。 */
+    static final String PULL_DOWN_ZONES = "feature.pullDownZones";
+    static final boolean PULL_DOWN_ZONES_DEFAULT = true;
+
     private Features() {}
 
     static boolean allowAllCoverApps(SharedPreferences p) {
@@ -94,6 +98,10 @@ final class Features {
 
     static boolean letterboxAppColor(SharedPreferences p) {
         return p == null ? LETTERBOX_APP_COLOR_DEFAULT : p.getBoolean(LETTERBOX_APP_COLOR, LETTERBOX_APP_COLOR_DEFAULT);
+    }
+
+    static boolean pullDownZones(SharedPreferences p) {
+        return p == null ? PULL_DOWN_ZONES_DEFAULT : p.getBoolean(PULL_DOWN_ZONES, PULL_DOWN_ZONES_DEFAULT);
     }
 
     static boolean coverImeKeep(SharedPreferences p) {
