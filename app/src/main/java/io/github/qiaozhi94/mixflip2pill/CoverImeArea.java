@@ -24,6 +24,14 @@ import java.util.function.BooleanSupplier;
  * 和窗口的配置对不上，谷歌键盘就按错误的宽度排版（按键挤在左半边）。所以输入法进程下发配置
  * （{@code WindowProcessController.dispatchConfiguration} / {@code getWindowProcessControllerConfig}）时
  * 也补上同样的区域与密度。
+ *
+ * <p>根源上还让 ProcessCompat 不给当前默认输入法的进程套固定宽高比：Hook
+ * {@code ActivityTaskManagerServiceImpl.shouldNotApplyAspectRatio(String)}，包名是默认输入法时返回 true。
+ * 只靠下发时补丁，框架重启后偶尔会被 ProcessCompat 的下发覆盖回 1208 宽。
+ *
+ * <p>另外，谷歌键盘进程跟的是外屏整体配置，而不是输入法容器；合上时系统先给它下发了配置、之后才解析输入法容器，
+ * 那次下发时区域还没记下，就漏改了，之后配置不再变化也不会再下发。所以区域一变就在后台线程拿全局锁，
+ * 主动给所有输入法进程重发一次当前配置（经上面的补丁改写）。
  */
 final class CoverImeArea {
     private static final String TAG = "MF2P.Ime";
@@ -57,6 +65,14 @@ final class CoverImeArea {
     private Method getDisplayContent;
     private Method getDisplayId;
     private java.lang.reflect.Field hasImeService;
+    private java.lang.reflect.Field wmServiceField;
+    private java.lang.reflect.Field atmServiceField;
+    private java.lang.reflect.Field processMapField;
+    private java.lang.reflect.Field globalLockField;
+    private Method getPidMap;
+    private Method containerConfiguration;
+    private Method dispatchConfiguration;
+    private android.os.Handler pusher;
 
     /** 显示 0 上当前生效的输入法区域；null 表示没有改写（展开、开关关闭或横屏）。 */
     private volatile Rect activeArea;
@@ -90,6 +106,24 @@ final class CoverImeArea {
         Class<?> wpc = cl.loadClass("com.android.server.wm.WindowProcessController");
         hasImeService = wpc.getDeclaredField("mHasImeService");
         hasImeService.setAccessible(true);
+        wmServiceField = wcClass.getDeclaredField("mWmService");
+        wmServiceField.setAccessible(true);
+        atmServiceField = cl.loadClass("com.android.server.wm.WindowManagerService").getDeclaredField("mAtmService");
+        atmServiceField.setAccessible(true);
+        Class<?> atmsClass = cl.loadClass("com.android.server.wm.ActivityTaskManagerService");
+        processMapField = atmsClass.getDeclaredField("mProcessMap");
+        processMapField.setAccessible(true);
+        globalLockField = atmsClass.getDeclaredField("mGlobalLock");
+        globalLockField.setAccessible(true);
+        getPidMap = cl.loadClass("com.android.server.wm.WindowProcessControllerMap").getDeclaredMethod("getPidMap");
+        getPidMap.setAccessible(true);
+        containerConfiguration = cc.getDeclaredMethod("getConfiguration");
+        containerConfiguration.setAccessible(true);
+        dispatchConfiguration = wpc.getDeclaredMethod("dispatchConfiguration", Configuration.class);
+        dispatchConfiguration.setAccessible(true);
+        android.os.HandlerThread pushThread = new android.os.HandlerThread("MF2P-ime");
+        pushThread.start();
+        pusher = new android.os.Handler(pushThread.getLooper());
 
         x.hook(displayArea.getDeclaredMethod("resolveOverrideConfiguration", Configuration.class)).intercept(chain -> {
             Object r = chain.proceed();
@@ -101,11 +135,16 @@ final class CoverImeArea {
                     Configuration resolved = (Configuration) getResolved.invoke(self);
                     Rect applied = adjust(resolved, (Configuration) chain.getArg(0));
                     if (primary) {
+                        Rect before = activeArea;
                         if (applied != null) {
                             activeDpi = resolved.densityDpi;
                             activeOrientation = resolved.orientation;
                         }
                         activeArea = applied;
+                        if (!java.util.Objects.equals(before, applied)) {
+                            Object container = self;
+                            pusher.post(() -> pushToImeProcesses(container));
+                        }
                     }
                 } catch (Throwable t) {
                     if (!reportedFailure) {
@@ -126,6 +165,40 @@ final class CoverImeArea {
             Configuration patched = r instanceof Configuration c ? patchForIme(chain.getThisObject(), c) : null;
             return patched == null ? r : patched;
         });
+        // 输入法进程后启动时（区域早已记下，之后配置不再变化），在输入法窗口挂上时也重发一次
+        try {
+            Class<?> dcClass = cl.loadClass("com.android.server.wm.DisplayContent");
+            Method getImeContainer = dcClass.getDeclaredMethod("getImeContainer");
+            getImeContainer.setAccessible(true);
+            x.hook(dcClass.getDeclaredMethod("setImeWindow", cl.loadClass("com.android.server.wm.WindowState")))
+                    .intercept(chain -> {
+                        Object r = chain.proceed();
+                        try {
+                            Object dc = chain.getThisObject();
+                            if (activeArea != null && chain.getArg(0) != null && (int) getDisplayId.invoke(dc) == 0) {
+                                Object container = getImeContainer.invoke(dc);
+                                pusher.post(() -> pushToImeProcesses(container));
+                            }
+                        } catch (Throwable ignored) {
+                            // 只是补发，失败时维持原状
+                        }
+                        return r;
+                    });
+        } catch (Throwable t) {
+            x.log(Log.WARN, TAG, "ime window hook failed", t);
+        }
+        try {
+            Class<?> atmsImpl = cl.loadClass("com.android.server.wm.ActivityTaskManagerServiceImpl");
+            x.hook(atmsImpl.getDeclaredMethod("shouldNotApplyAspectRatio", String.class)).intercept(chain -> {
+                Object pkg = chain.getArg(0);
+                if ((avoidLens.getAsBoolean() || fillBand.getAsBoolean()) && pkg instanceof String p && p.equals(defaultImePackage())) {
+                    return Boolean.TRUE;
+                }
+                return chain.proceed();
+            });
+        } catch (Throwable t) {
+            x.log(Log.WARN, TAG, "ProcessCompat exemption for IME failed", t);
+        }
         x.log(Log.INFO, TAG, "cover ime area hook installed");
     }
 
@@ -134,6 +207,43 @@ final class CoverImeArea {
             Object v = Class.forName("android.os.SystemProperties").getMethod("get", String.class, String.class)
                     .invoke(null, key, "");
             return v == null ? "" : (String) v;
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
+    /** 在全局锁内给所有输入法进程重发当前配置；dispatchConfiguration 的 Hook 会补上区域。 */
+    private void pushToImeProcesses(Object container) {
+        try {
+            Object atms = atmServiceField.get(wmServiceField.get(container));
+            Object lock = globalLockField.get(atms);
+            int pushed = 0;
+            synchronized (lock) {
+                android.util.SparseArray<?> map = (android.util.SparseArray<?>) getPidMap.invoke(processMapField.get(atms));
+                for (int i = 0; i < map.size(); i++) {
+                    Object wpc = map.valueAt(i);
+                    if (wpc == null || !hasImeService.getBoolean(wpc)) continue;
+                    Configuration current = new Configuration((Configuration) containerConfiguration.invoke(wpc));
+                    dispatchConfiguration.invoke(wpc, current);
+                    pushed++;
+                }
+            }
+            x.log(Log.INFO, TAG, "ime area " + activeArea + " pushed to " + pushed + " ime process(es)");
+        } catch (Throwable t) {
+            x.log(Log.ERROR, TAG, "push ime config failed", t);
+        }
+    }
+
+    /** 当前默认输入法的包名；取不到时返回空串。 */
+    private static String defaultImePackage() {
+        try {
+            Class<?> at = Class.forName("android.app.ActivityThread");
+            Object thread = at.getMethod("currentActivityThread").invoke(null);
+            android.content.Context ctx = (android.content.Context) at.getMethod("getSystemContext").invoke(thread);
+            String id = android.provider.Settings.Secure.getString(ctx.getContentResolver(),
+                    android.provider.Settings.Secure.DEFAULT_INPUT_METHOD);
+            android.content.ComponentName cn = id == null ? null : android.content.ComponentName.unflattenFromString(id);
+            return cn == null ? "" : cn.getPackageName();
         } catch (Throwable t) {
             return "";
         }
