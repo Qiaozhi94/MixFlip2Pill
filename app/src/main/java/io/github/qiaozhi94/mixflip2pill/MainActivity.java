@@ -406,7 +406,7 @@ public final class MainActivity extends Activity {
 
         page.addView(ui.section("手势与握持"));
         g = ui.group();
-        g.addView(ui.row(Icons.Kind.GESTURE, "下拉分区", "从卡片顶边也能下拉：右侧 2/3 控制中心，左侧 1/3 通知栏；需「外屏桌面」作用域", null,
+        g.addView(ui.row(Icons.Kind.GESTURE, "下拉分区", "从卡片顶边也能下拉；正握倒置都是右侧 2/3 控制中心、左侧 1/3 通知栏；需「外屏桌面」作用域", null,
                 featureToggle(Features.PULL_DOWN_ZONES, Features.PULL_DOWN_ZONES_DEFAULT)));
         g.addView(ui.row(Icons.Kind.FULLSCREEN, "去掉通知栏顶部留白", "外屏通知栏从屏幕顶边开始", B2, ui.toggle(false)));
         g.addView(ui.row(Icons.Kind.ROTATE, "倒置握持时整体跟随旋转", "药丸、卡片、下拉手势随屏幕转 180°", B2, ui.toggle(false)));

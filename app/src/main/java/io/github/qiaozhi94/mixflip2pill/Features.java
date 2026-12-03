@@ -52,7 +52,7 @@ final class Features {
     static final String LETTERBOX_APP_COLOR = "feature.letterboxAppColor";
     static final boolean LETTERBOX_APP_COLOR_DEFAULT = true;
 
-    /** 下拉分区：外屏卡片不再抢顶边下拉，回到系统分区（右侧 2/3 控制中心，左侧 1/3 通知栏）。 */
+    /** 下拉分区：外屏卡片不再抢顶边下拉；倒置时分区和正握一致（右侧 2/3 控制中心，左侧 1/3 通知栏）。 */
     static final String PULL_DOWN_ZONES = "feature.pullDownZones";
     static final boolean PULL_DOWN_ZONES_DEFAULT = true;
 

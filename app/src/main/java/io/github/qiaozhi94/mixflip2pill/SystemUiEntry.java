@@ -27,11 +27,13 @@ public final class SystemUiEntry extends XposedModule {
     private SharedPreferences prefs;
     private volatile boolean directOpen = Features.DIRECT_OPEN_NOTIFICATIONS_DEFAULT;
     private volatile boolean fullscreen = Features.COVER_FULLSCREEN_DEFAULT;
+    private volatile boolean pullZones = Features.PULL_DOWN_ZONES_DEFAULT;
     private final StatusBarMask mask = new StatusBarMask(() -> fullscreen, main);
     // 远程配置只持有监听器的弱引用
     private final SharedPreferences.OnSharedPreferenceChangeListener prefsListener = (sp, key) -> {
         directOpen = Features.directOpenNotifications(sp);
         fullscreen = Features.coverFullscreen(sp);
+        pullZones = Features.pullDownZones(sp);
         mask.refresh();
     };
 
@@ -51,9 +53,11 @@ public final class SystemUiEntry extends XposedModule {
         if (prefs != null) {
             directOpen = Features.directOpenNotifications(prefs);
             fullscreen = Features.coverFullscreen(prefs);
+            pullZones = Features.pullDownZones(prefs);
             prefs.registerOnSharedPreferenceChangeListener(prefsListener);
         }
         NotificationDirectOpen.install(this, param.getClassLoader(), () -> directOpen);
+        InvertedPullSplit.install(this, param.getClassLoader(), () -> pullZones);
         try {
             mask.install(this);
         } catch (Throwable t) {
