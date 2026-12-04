@@ -59,6 +59,7 @@
 
 1. 单击 / 长按药丸的动作（药丸窗口需改为可接收触摸）。
 2. 外屏桌面：隐藏应用名称、解锁桌面全部应用、图标五排、四宫格快捷按键组件。
+   - ✅ 隐藏应用名称（2026-12-04 真机验证）：Hook `LauncherAppItem.bindItem/onFinishInflate`，把 `mAppTitle` 设为 INVISIBLE（图标位置不变）；开关即时生效，关掉时只恢复我们藏的名称。默认关。
 3. 维护：重置核心作用域、详细日志、诊断日志导出（隐私脱敏）、手动恢复命令。
 
 第二批另加：镜头栏跟随应用底色 ✅ 2026-12-02：应用被缩进左侧 810 时，镜头那一栏（系统信箱区）默认是纯黑；system_server 就绪后经 `AppCompatConfiguration.setLetterboxBackgroundTypeOverride(APP_COLOR_BACKGROUND)` 改为跟随应用底色（开关 feature.letterboxAppColor），真机微信首页验证。另：外屏围着镜头设计的页面（网易云音乐外屏播放页）在前台时隐藏药丸 ✅。

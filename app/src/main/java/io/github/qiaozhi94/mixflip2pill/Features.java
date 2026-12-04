@@ -68,6 +68,10 @@ final class Features {
     static final String FOLD_POCKET_GUARD = "feature.foldPocketGuard";
     static final boolean FOLD_POCKET_GUARD_DEFAULT = true;
 
+    /** 隐藏外屏桌面图标下方的应用名称（见 {@link DesktopLabels}），默认关。 */
+    static final String HIDE_DESKTOP_LABELS = "feature.hideDesktopLabels";
+    static final boolean HIDE_DESKTOP_LABELS_DEFAULT = false;
+
     /** 外屏卡片固定常用应用（见 {@link PinnedAppsCard}）：开关 + 逗号分隔的包名，最多 4 个。 */
     static final String PINNED_APPS_CARD = "feature.pinnedAppsCard";
     static final boolean PINNED_APPS_CARD_DEFAULT = true;
@@ -90,7 +94,7 @@ final class Features {
     static final java.util.List<String> SYSTEM_KEYS = java.util.List.of(
             ALLOW_ALL_COVER_APPS, DIRECT_OPEN_NOTIFICATIONS, COVER_FULLSCREEN, COVER_TOP_GAP,
             IME_AVOID_LENS, IME_FILL_BAND, COVER_IME_KEEP, LETTERBOX_APP_COLOR, PULL_DOWN_ZONES, SHADE_TOP_TRIM,
-            DOUBLE_TAP_LOCK, FOLD_POCKET_GUARD);
+            DOUBLE_TAP_LOCK, FOLD_POCKET_GUARD, HIDE_DESKTOP_LABELS);
 
     /** 系统自带的外屏输入法（合上时 HyperOS 会强制切回它）。 */
     static final String STOCK_COVER_IME_PACKAGE = "com.sohu.inputmethod.sogou.xiaomi";
@@ -176,6 +180,10 @@ final class Features {
     static java.util.List<String> pinnedApps(SharedPreferences p) {
         if (p == null || !p.getBoolean(PINNED_APPS_CARD, PINNED_APPS_CARD_DEFAULT)) return java.util.List.of();
         return PinnedAppsCard.parse(p.getString(PINNED_APPS, ""));
+    }
+
+    static boolean hideDesktopLabels(SharedPreferences p) {
+        return p == null ? HIDE_DESKTOP_LABELS_DEFAULT : p.getBoolean(HIDE_DESKTOP_LABELS, HIDE_DESKTOP_LABELS_DEFAULT);
     }
 
     static boolean coverImeKeep(SharedPreferences p) {
