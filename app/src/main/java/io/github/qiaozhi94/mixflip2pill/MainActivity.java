@@ -398,8 +398,10 @@ public final class MainActivity extends Activity {
 
         page.addView(ui.section("小组件"));
         g = ui.group();
-        g.addView(ui.row(Icons.Kind.GRID, "小组件固定常用应用", "将外屏最近应用小组件（2×2 网格）固定为自定义常用应用", B3, ui.toggle(false)));
-        g.addView(ui.row(Icons.Kind.SPARKLE, "自定义固定应用（最多 4 个）", "未设置固定应用", B3, ui.pillButton("选择", null)));
+        g.addView(ui.row(Icons.Kind.GRID, "卡片固定常用应用", "外屏卡片里的「最近任务」改为显示下面选的应用；没选时仍是最近任务", null,
+                featureToggle(Features.PINNED_APPS_CARD, Features.PINNED_APPS_CARD_DEFAULT)));
+        g.addView(ui.row(Icons.Kind.SPARKLE, "选择固定应用（最多 4 个）", pinnedSummary(), null,
+                ui.pillButton("选择", v -> pickPinnedApps())));
         g.addView(ui.row(Icons.Kind.GRID, "四宫格快捷按键组件", "2×2 外屏组件：主页键、任务键、锁屏键、返回键及自定义快捷功能", B4, ui.toggle(false)));
         g.addView(ui.row(Icons.Kind.SPARKLE, "自定义四宫格功能", "主页键 · 任务键 · 锁屏键 · 返回键", B4, ui.pillButton("选择", null)));
         ui.finishGroup(g);
@@ -572,6 +574,76 @@ public final class MainActivity extends Activity {
         return segmentRow(Icons.Kind.KEYBOARD, title, desc + "；转屏或开合后生效",
                 new String[]{"较小", "标准", "较大"}, indexOf(values, prefs().getInt(key, def)),
                 i -> prefs().edit().putInt(key, values[i]).apply());
+    }
+
+    private String pinnedSummary() {
+        List<String> pkgs = PinnedAppsCard.parse(prefs().getString(Features.PINNED_APPS, ""));
+        if (pkgs.isEmpty()) return "未设置，卡片显示最近任务";
+        List<String> names = new ArrayList<>();
+        for (String p : pkgs) names.add(appLabel(p));
+        return String.join(" · ", names);
+    }
+
+    private String appLabel(String pkg) {
+        try {
+            return getPackageManager().getApplicationLabel(getPackageManager().getApplicationInfo(pkg, 0)).toString();
+        } catch (android.content.pm.PackageManager.NameNotFoundException e) {
+            return pkg;
+        }
+    }
+
+    /** 列出桌面上的应用，按勾选顺序存最多 4 个。 */
+    private void pickPinnedApps() {
+        if (service() == null) {
+            toast("框架未连接，设置不会生效");
+            return;
+        }
+        android.content.pm.PackageManager pm = getPackageManager();
+        Intent launcher = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
+        List<String> pkgs = new ArrayList<>();
+        for (android.content.pm.ResolveInfo ri : pm.queryIntentActivities(launcher, 0)) {
+            String p = ri.activityInfo.packageName;
+            if (!pkgs.contains(p) && !p.equals(getPackageName())) pkgs.add(p);
+        }
+        java.text.Collator collator = java.text.Collator.getInstance(java.util.Locale.CHINA);
+        pkgs.sort((a, b) -> collator.compare(appLabel(a), appLabel(b)));
+        List<String> chosen = new ArrayList<>(PinnedAppsCard.parse(prefs().getString(Features.PINNED_APPS, "")));
+        chosen.retainAll(pkgs);
+        String[] labels = new String[pkgs.size()];
+        boolean[] checked = new boolean[pkgs.size()];
+        for (int i = 0; i < pkgs.size(); i++) {
+            labels[i] = appLabel(pkgs.get(i));
+            checked[i] = chosen.contains(pkgs.get(i));
+        }
+        AlertDialog d = new AlertDialog.Builder(this, ui.dark ? android.R.style.Theme_DeviceDefault_Dialog_Alert
+                : android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
+                .setTitle("选择固定应用（最多 " + PinnedAppsCard.MAX_APPS + " 个）")
+                .setMultiChoiceItems(labels, checked, null)
+                .setNegativeButton("取消", null)
+                .setNeutralButton("清空", (dd, w) -> {
+                    prefs().edit().putString(Features.PINNED_APPS, "").apply();
+                    render();
+                })
+                .setPositiveButton("确定", (dd, w) -> {
+                    prefs().edit().putString(Features.PINNED_APPS, String.join(",", chosen)).apply();
+                    render();
+                })
+                .create();
+        d.setOnShowListener(x -> d.getListView().setOnItemClickListener((parent, view, pos, id) -> {
+            String p = pkgs.get(pos);
+            boolean on = d.getListView().isItemChecked(pos);
+            if (on && chosen.size() >= PinnedAppsCard.MAX_APPS) {
+                d.getListView().setItemChecked(pos, false);
+                toast("最多 " + PinnedAppsCard.MAX_APPS + " 个");
+                return;
+            }
+            if (on) {
+                if (!chosen.contains(p)) chosen.add(p);
+            } else {
+                chosen.remove(p);
+            }
+        }));
+        d.show();
     }
 
     private void openContinuitySettings() {

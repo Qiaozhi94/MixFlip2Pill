@@ -4,6 +4,11 @@
     <queries>
         <!-- 安全卸载前检查系统自带的外屏输入法是否被停用 -->
         <package android:name="com.sohu.inputmethod.sogou.xiaomi" />
+        <!-- 选择卡片固定应用时列出桌面上的应用 -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <category android:name="android.intent.category.BROWSABLE" />

@@ -68,6 +68,11 @@ final class Features {
     static final String FOLD_POCKET_GUARD = "feature.foldPocketGuard";
     static final boolean FOLD_POCKET_GUARD_DEFAULT = true;
 
+    /** 外屏卡片固定常用应用（见 {@link PinnedAppsCard}）：开关 + 逗号分隔的包名，最多 4 个。 */
+    static final String PINNED_APPS_CARD = "feature.pinnedAppsCard";
+    static final boolean PINNED_APPS_CARD_DEFAULT = true;
+    static final String PINNED_APPS = "feature.pinnedApps";
+
     /** 外屏键盘微调：正握按键大小（密度，越大按键越大），选项依次为较小 / 标准 / 较大。 */
     static final String IME_PORTRAIT_DPI = "ime.portraitDpi";
     static final int[] IME_PORTRAIT_DPIS = {300, CoverImeArea.PORTRAIT_DPI, 380};
@@ -165,6 +170,12 @@ final class Features {
 
     static boolean foldPocketGuard(SharedPreferences p) {
         return p == null ? FOLD_POCKET_GUARD_DEFAULT : p.getBoolean(FOLD_POCKET_GUARD, FOLD_POCKET_GUARD_DEFAULT);
+    }
+
+    /** 卡片上要显示的固定应用；功能关闭时为空。 */
+    static java.util.List<String> pinnedApps(SharedPreferences p) {
+        if (p == null || !p.getBoolean(PINNED_APPS_CARD, PINNED_APPS_CARD_DEFAULT)) return java.util.List.of();
+        return PinnedAppsCard.parse(p.getString(PINNED_APPS, ""));
     }
 
     static boolean coverImeKeep(SharedPreferences p) {
