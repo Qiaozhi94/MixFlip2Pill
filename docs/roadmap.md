@@ -51,6 +51,8 @@
 2. 微信输入法适配，以及绕过系统在外屏强制切换搜狗输入法。
 3. 卡片内固定常用应用（2×2 小组件）。
 4. 合盖继续使用指定应用、口袋防误触、双击锁屏。
+   - ✅ 合盖继续使用指定应用：系统自带（设置里的「合盖继续使用」页，`ContinuityProvider` 存每个应用的开关，`InterceptActivityController.isKeepContinuityInFold` 按它判断），不重复实现，设置页放一个按钮直接打开系统页面。
+   - ✅ 口袋防误触（2026-12-04 真机验证）：合上时 `MiuiFlipPolicy.shouldDeviceBeSleep` 走「续屏」这条路时系统不开口袋模式（只有「锁屏」那条路才开）。Hook 它，续屏时 5 s 内监听背面接近传感器（xiaomi.sensor.proxmity_back），连续遮挡 0.6 s 就息屏；超时即停止监听。实测：合上后手盖住 → 4 s 后息屏；合上不遮挡 → 一直亮着。
    - ✅ 双击锁屏（2026-12-04 真机验证）：外屏桌面 Hook `FlipLauncher.dispatchTouchEvent` 旁听（不吞事件），两次轻点都落在空白处（不在图标、文件夹、长按菜单、卡片、最近任务上）就广播给系统界面，由系统界面 `PowerManager.goToSleep` 息屏（外屏桌面没有 DEVICE_POWER）。广播双方都要求 STATUS_BAR_SERVICE，普通应用发不了。实测空白处双击息屏；单击、图标上双击不锁屏。
 
 ## 第四批：MixFlip2Cover 的其余功能

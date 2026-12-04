@@ -30,6 +30,7 @@ public final class SystemServerEntry extends XposedModule {
     private volatile boolean imeAvoidLens = Features.IME_AVOID_LENS_DEFAULT;
     private volatile boolean imeFillBand = Features.IME_FILL_BAND_DEFAULT;
     private volatile boolean imeKeep = Features.COVER_IME_KEEP_DEFAULT;
+    private volatile boolean pocketGuard = Features.FOLD_POCKET_GUARD_DEFAULT;
     private volatile int imePortraitDpi = CoverImeArea.PORTRAIT_DPI;
     private volatile int imeBandDpi = CoverImeArea.BAND_DPI;
     private volatile int imeBandAreaTop = CoverImeArea.BAND_AREA_TOP;
@@ -97,6 +98,11 @@ public final class SystemServerEntry extends XposedModule {
             new ImeCutoutStrip(this, () -> imeAvoidLens, () -> imeFillBand).install(loader);
         } catch (Throwable t) {
             log(Log.ERROR, TAG, "ime cutout strip hook failed", t);
+        }
+        try {
+            new FoldPocketGuard(this, () -> pocketGuard).install(loader);
+        } catch (Throwable t) {
+            log(Log.ERROR, TAG, "fold pocket guard hook failed", t);
         }
         new CoverImeKeep(this, () -> imeKeep).install(loader);
         new TopActivityReporter(this).install(loader);
@@ -228,6 +234,7 @@ public final class SystemServerEntry extends XposedModule {
         imeAvoidLens = Features.imeAvoidLens(prefs);
         imeFillBand = Features.imeFillBand(prefs);
         imeKeep = Features.coverImeKeep(prefs);
+        pocketGuard = Features.foldPocketGuard(prefs);
         imePortraitDpi = Features.imePortraitDpi(prefs);
         imeBandDpi = Features.imeBandDpi(prefs);
         imeBandAreaTop = Features.imeBandAreaTop(prefs);

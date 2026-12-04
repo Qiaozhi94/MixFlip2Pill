@@ -64,6 +64,10 @@ final class Features {
     static final String DOUBLE_TAP_LOCK = "feature.doubleTapLock";
     static final boolean DOUBLE_TAP_LOCK_DEFAULT = true;
 
+    /** 合盖续屏后的口袋防误触（见 {@link FoldPocketGuard}）。 */
+    static final String FOLD_POCKET_GUARD = "feature.foldPocketGuard";
+    static final boolean FOLD_POCKET_GUARD_DEFAULT = true;
+
     /** 外屏键盘微调：正握按键大小（密度，越大按键越大），选项依次为较小 / 标准 / 较大。 */
     static final String IME_PORTRAIT_DPI = "ime.portraitDpi";
     static final int[] IME_PORTRAIT_DPIS = {300, CoverImeArea.PORTRAIT_DPI, 380};
@@ -81,7 +85,7 @@ final class Features {
     static final java.util.List<String> SYSTEM_KEYS = java.util.List.of(
             ALLOW_ALL_COVER_APPS, DIRECT_OPEN_NOTIFICATIONS, COVER_FULLSCREEN, COVER_TOP_GAP,
             IME_AVOID_LENS, IME_FILL_BAND, COVER_IME_KEEP, LETTERBOX_APP_COLOR, PULL_DOWN_ZONES, SHADE_TOP_TRIM,
-            DOUBLE_TAP_LOCK);
+            DOUBLE_TAP_LOCK, FOLD_POCKET_GUARD);
 
     /** 系统自带的外屏输入法（合上时 HyperOS 会强制切回它）。 */
     static final String STOCK_COVER_IME_PACKAGE = "com.sohu.inputmethod.sogou.xiaomi";
@@ -157,6 +161,10 @@ final class Features {
 
     static boolean doubleTapLock(SharedPreferences p) {
         return p == null ? DOUBLE_TAP_LOCK_DEFAULT : p.getBoolean(DOUBLE_TAP_LOCK, DOUBLE_TAP_LOCK_DEFAULT);
+    }
+
+    static boolean foldPocketGuard(SharedPreferences p) {
+        return p == null ? FOLD_POCKET_GUARD_DEFAULT : p.getBoolean(FOLD_POCKET_GUARD, FOLD_POCKET_GUARD_DEFAULT);
     }
 
     static boolean coverImeKeep(SharedPreferences p) {

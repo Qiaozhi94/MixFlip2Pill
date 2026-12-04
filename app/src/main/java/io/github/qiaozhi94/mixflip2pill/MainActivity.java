@@ -449,9 +449,10 @@ public final class MainActivity extends Activity {
 
         page.addView(ui.section("合盖无缝续屏"));
         g = ui.group();
-        g.addView(ui.row(Icons.Kind.FOLD, "合盖续屏模式", "跟随系统默认设置", B3, ui.pillButton("选择", null)));
-        g.addView(ui.row(Icons.Kind.LAYERS, "自定义合盖续屏应用", "勾选合盖时直接续接外屏的程序", B3, ui.pillButton("选择", null)));
-        g.addView(ui.row(Icons.Kind.SHIELD, "合盖口袋防误触保护", "合盖续屏后检测背部接近传感器，放入口袋或被遮挡时自动息屏锁屏", B3, ui.toggle(false)));
+        g.addView(ui.row(Icons.Kind.LAYERS, "合盖继续使用的应用", "系统自带：在系统设置里勾选合上后继续在外屏显示的应用", null,
+                ui.pillButton("打开", v -> openContinuitySettings())));
+        g.addView(ui.row(Icons.Kind.SHIELD, "合盖口袋防误触保护", "合盖续屏后 5 秒内检测背面接近传感器，放进口袋或被遮挡就息屏锁屏", null,
+                featureToggle(Features.FOLD_POCKET_GUARD, Features.FOLD_POCKET_GUARD_DEFAULT)));
         ui.finishGroup(g);
         page.addView(g);
 
@@ -571,6 +572,14 @@ public final class MainActivity extends Activity {
         return segmentRow(Icons.Kind.KEYBOARD, title, desc + "；转屏或开合后生效",
                 new String[]{"较小", "标准", "较大"}, indexOf(values, prefs().getInt(key, def)),
                 i -> prefs().edit().putInt(key, values[i]).apply());
+    }
+
+    private void openContinuitySettings() {
+        try {
+            startActivity(new Intent("com.android.settings.CONTINUITY_SETTINGS"));
+        } catch (RuntimeException e) {
+            toast("打不开系统的合盖续屏设置");
+        }
     }
 
     /** 找不到时返回 1（标准）。 */
