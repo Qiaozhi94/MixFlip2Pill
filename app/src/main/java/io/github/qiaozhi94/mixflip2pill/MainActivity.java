@@ -497,9 +497,14 @@ public final class MainActivity extends Activity {
         g = ui.group();
         g.addView(ui.row(Icons.Kind.DOC, "详细日志", "在 logcat 输出调试信息，仅在排查问题时开启", B4, ui.toggle(false)));
         g.addView(ui.row(Icons.Kind.DOC, "查看与导出诊断日志", "汇总设备环境、配置状态与运行日志，隐私信息脱敏", B4, ui.pillButton("查看", null)));
-        g.addView(ui.row(Icons.Kind.RESTORE, "恢复默认设置", "清除本模块的全部设置，外屏药丸回到默认样式", null,
-                ui.pillButton("恢复", v -> confirm("恢复默认设置？", "药丸的内容、颜色、字号和壁纸深浅都会回到默认。", this::resetAll))));
-        g.addView(ui.row(Icons.Kind.TERMINAL, "手动恢复命令", "模块停用后通过 adb 手动恢复系统设置", B4, ui.pillButton("查看", null)));
+        g.addView(ui.row(Icons.Kind.RESTORE, "重置本模块设置", "清除本模块的全部设置，药丸样式和功能开关回到默认", null,
+                ui.pillButton("恢复", v -> confirm("重置本模块设置？", "药丸的内容、颜色、字号、壁纸深浅和各项功能开关都会回到默认。", this::resetAll))));
+        g.addView(ui.row(Icons.Kind.RESTORE, "恢复系统默认", "关掉全部系统增强，即时生效，药丸保留", null,
+                ui.pillButton("恢复", v -> confirm("恢复系统默认？", restoreSystemMessage(), this::restoreSystem))));
+        g.addView(ui.row(Icons.Kind.SHIELD, "安全卸载", "卸载前的检查与步骤", null,
+                ui.pillButton("查看", v -> showUninstallGuide())));
+        g.addView(ui.row(Icons.Kind.TERMINAL, "手动恢复命令", "模块停用后外屏没有键盘时，用 adb 恢复系统输入法", null,
+                ui.pillButton("查看", v -> showRecoveryCommands())));
         ui.finishGroup(g);
         page.addView(g);
 
@@ -550,8 +555,87 @@ public final class MainActivity extends Activity {
     private void resetAll() {
         prefs().edit().clear().apply();
         previewLight = null;
-        toast("已恢复默认设置");
+        toast("已重置本模块设置");
         render();
+    }
+
+    // ---------------------------------------------------------------- 恢复与卸载
+
+    /** 系统自带的外屏输入法被停用了（停用后合上时外屏会没有键盘）。查不到时按未停用处理。 */
+    private boolean stockCoverImeDisabled() {
+        try {
+            int s = getPackageManager().getApplicationEnabledSetting(Features.STOCK_COVER_IME_PACKAGE);
+            return s == android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+                    || s == android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER;
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
+    private static final String ENABLE_STOCK_IME_CMD = "adb shell pm enable " + Features.STOCK_COVER_IME_PACKAGE;
+
+    private String stockImeWarning() {
+        return stockCoverImeDisabled()
+                ? "\n\n⚠ 系统外屏输入法（搜狗小米版）已被停用。关掉「第三方输入法适配」后，合上时系统会切回它，外屏将没有键盘。"
+                        + "先在电脑上运行：\n" + ENABLE_STOCK_IME_CMD
+                : "";
+    }
+
+    private String restoreSystemMessage() {
+        return "外屏全屏、应用打开限制、通知直开、输入法区域、镜头列底色、下拉分区、通知栏留白都会回到系统原样，"
+                + "立即生效（已打开的外屏应用重开后完全恢复）。药丸和它的设置不变。" + stockImeWarning();
+    }
+
+    private void restoreSystem() {
+        if (service() == null) {
+            toast("框架未连接，设置不会生效");
+            return;
+        }
+        SharedPreferences.Editor e = prefs().edit();
+        for (String key : Features.SYSTEM_KEYS) e.putBoolean(key, false);
+        e.apply();
+        toast("已恢复系统默认");
+        render();
+    }
+
+    private void showUninstallGuide() {
+        String msg = "本模块不写入任何系统设置，所有改动都在内存里，停用模块并重启后完全消失。\n\n"
+                + (stockCoverImeDisabled()
+                        ? "0. 系统外屏输入法（搜狗小米版）已被停用，先在电脑上运行下面这条，否则合上后外屏没有键盘：\n"
+                                + ENABLE_STOCK_IME_CMD + "\n"
+                        : "")
+                + "1. 点「恢复系统默认」，确认外屏一切正常\n"
+                + "2. 在 LSPosed 里停用本模块\n"
+                + "3. 重启手机\n"
+                + "4. 卸载本应用";
+        new AlertDialog.Builder(this, ui.dark ? android.R.style.Theme_DeviceDefault_Dialog_Alert
+                : android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
+                .setTitle("安全卸载")
+                .setMessage(msg)
+                .setPositiveButton("知道了", null)
+                .show();
+    }
+
+    private void showRecoveryCommands() {
+        String cmds = "# 重新启用系统外屏输入法（搜狗小米版）\n"
+                + ENABLE_STOCK_IME_CMD + "\n\n"
+                + "# 查看可用输入法，再把其中一个设为默认\n"
+                + "adb shell ime list -s\n"
+                + "adb shell ime set <上一条列出的输入法>\n\n"
+                + "# 清掉本模块的调试属性（重启后也会自动消失）\n"
+                + "adb shell setprop debug.mf2p.ime_band \"\"\n"
+                + "adb shell setprop debug.mf2p.shade_trim \"\"";
+        new AlertDialog.Builder(this, ui.dark ? android.R.style.Theme_DeviceDefault_Dialog_Alert
+                : android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
+                .setTitle("手动恢复命令")
+                .setMessage(cmds)
+                .setNegativeButton("关闭", null)
+                .setPositiveButton("复制", (d, w) -> {
+                    android.content.ClipboardManager cm = getSystemService(android.content.ClipboardManager.class);
+                    cm.setPrimaryClip(android.content.ClipData.newPlainText("MixFlip2Pill 恢复命令", cmds));
+                    toast("已复制");
+                })
+                .show();
     }
 
     private void confirm(String title, String message, Runnable onOk) {

@@ -60,6 +60,17 @@ final class Features {
     static final String SHADE_TOP_TRIM = "feature.shadeTopTrim";
     static final boolean SHADE_TOP_TRIM_DEFAULT = true;
 
+    /**
+     * 改变系统行为的开关（「恢复系统默认」一次全部关掉）。只影响药丸自身显示的开关不在其中。
+     * 这些改动都只在内存里，关掉即时生效，不留下任何持久的系统设置。
+     */
+    static final java.util.List<String> SYSTEM_KEYS = java.util.List.of(
+            ALLOW_ALL_COVER_APPS, DIRECT_OPEN_NOTIFICATIONS, COVER_FULLSCREEN, COVER_TOP_GAP,
+            IME_AVOID_LENS, IME_FILL_BAND, COVER_IME_KEEP, LETTERBOX_APP_COLOR, PULL_DOWN_ZONES, SHADE_TOP_TRIM);
+
+    /** 系统自带的外屏输入法（合上时 HyperOS 会强制切回它）。 */
+    static final String STOCK_COVER_IME_PACKAGE = "com.sohu.inputmethod.sogou.xiaomi";
+
     private Features() {}
 
     static boolean allowAllCoverApps(SharedPreferences p) {
