@@ -106,6 +106,7 @@ final class FoldPocketGuard {
                 @Override
                 public void onSensorChanged(SensorEvent e) {
                     boolean near = e.values.length > 0 && e.values[0] < max;
+                    Verbose.log(TAG, "back proximity " + (e.values.length > 0 ? e.values[0] : -1) + " near=" + near);
                     long now = SystemClock.uptimeMillis();
                     if (!near) {
                         nearSince = 0;

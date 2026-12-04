@@ -107,6 +107,7 @@ final class PinnedAppsCard {
                 return;
             }
             if (old != null) card.removeView(old);
+            Verbose.log(TAG, "pinned grid built: " + apps.size() + " app(s)");
             View grid = buildGrid(card.getContext(), apps);
             grid.setTag(OVERLAY_TAG);
             grid.setContentDescription(signature);

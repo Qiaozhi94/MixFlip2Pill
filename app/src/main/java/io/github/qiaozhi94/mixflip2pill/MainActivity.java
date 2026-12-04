@@ -504,14 +504,17 @@ public final class MainActivity extends Activity {
                 scoped ? null : ui.pillButton("补齐", v -> requestScope())));
         g.addView(ui.row(Icons.Kind.SPARKLE, "深度兼容应用", "微信、QQ、美团等专项适配，按需加入作用域", B3, ui.pillButton("筛选", null)));
         g.addView(ui.row(Icons.Kind.LAYERS, "扩展应用作用域", "按需勾选需深度适配的应用加入 LSPosed 作用域", B3, ui.pillButton("管理", null)));
-        g.addView(ui.row(Icons.Kind.RESTORE, "重置核心作用域", "移除额外扩展应用，仅保留核心作用域", B4, ui.pillButton("重置", null)));
+        g.addView(ui.row(Icons.Kind.RESTORE, "重置核心作用域", "移除额外加入的应用，只保留系统界面、系统框架、外屏桌面", null,
+                ui.pillButton("重置", v -> resetScope())));
         ui.finishGroup(g);
         page.addView(g);
 
         page.addView(ui.section("高级"));
         g = ui.group();
-        g.addView(ui.row(Icons.Kind.DOC, "详细日志", "在 logcat 输出调试信息，仅在排查问题时开启", B4, ui.toggle(false)));
-        g.addView(ui.row(Icons.Kind.DOC, "查看与导出诊断日志", "汇总设备环境、配置状态与运行日志，隐私信息脱敏", B4, ui.pillButton("查看", null)));
+        g.addView(ui.row(Icons.Kind.DOC, "详细日志", "各功能在关键判断处多输出日志（标签 MF2P），仅在排查问题时开启", null,
+                featureToggle(Features.VERBOSE_LOG, Features.VERBOSE_LOG_DEFAULT)));
+        g.addView(ui.row(Icons.Kind.DOC, "查看与导出诊断信息", "汇总机型、版本、作用域与各项开关，个人选择只记数量", null,
+                ui.pillButton("查看", v -> showDiagnostics())));
         g.addView(ui.row(Icons.Kind.RESTORE, "重置本模块设置", "清除本模块的全部设置，药丸样式和功能开关回到默认", null,
                 ui.pillButton("恢复", v -> confirm("重置本模块设置？", "药丸的内容、颜色、字号、壁纸深浅和各项功能开关都会回到默认。", this::resetAll))));
         g.addView(ui.row(Icons.Kind.RESTORE, "恢复系统默认", "关掉全部系统增强，即时生效，药丸保留", null,
@@ -648,6 +651,86 @@ public final class MainActivity extends Activity {
             }
         }));
         d.show();
+    }
+
+    /** 作用域里除核心三项以外的应用，确认后移除。 */
+    private void resetScope() {
+        XposedService s = service();
+        if (s == null) {
+            toast("框架未连接");
+            return;
+        }
+        List<String> extra = new ArrayList<>(scope());
+        extra.removeAll(REQUIRED_SCOPE);
+        if (extra.isEmpty()) {
+            toast("当前只有核心作用域，无需重置");
+            return;
+        }
+        List<String> names = new ArrayList<>();
+        for (String p : extra) names.add(appLabel(p));
+        confirm("移除 " + extra.size() + " 个额外作用域？", String.join("、", names) + "\n\n重启手机后完全生效。", () -> {
+            try {
+                s.removeScope(extra);
+                toast("已移除，重启手机后生效");
+            } catch (RuntimeException e) {
+                toast("移除失败：" + e.getMessage());
+            }
+            render();
+        });
+    }
+
+    private void showDiagnostics() {
+        java.util.Map<String, String> env = new java.util.LinkedHashMap<>();
+        env.put("时间", java.text.DateFormat.getDateTimeInstance().format(new java.util.Date()));
+        env.put("机型", Build.MANUFACTURER + " " + Build.MODEL + " (" + Build.DEVICE + ")");
+        env.put("系统", "Android " + Build.VERSION.RELEASE + " (SDK " + Build.VERSION.SDK_INT + ") · " + Build.DISPLAY);
+        env.put("HyperOS", systemProperty("ro.mi.os.version.name") + " " + systemProperty("ro.mi.os.version.incremental"));
+        env.put("模块", versionName());
+        XposedService s = service();
+        env.put("框架", s == null ? "未连接" : s.getFrameworkName() + " " + s.getFrameworkVersion()
+                + " (API " + s.getApiVersion() + ")");
+        String ime = android.provider.Settings.Secure.getString(getContentResolver(),
+                android.provider.Settings.Secure.DEFAULT_INPUT_METHOD);
+        env.put("默认输入法", ime == null ? "?" : ime);
+        env.put("系统外屏输入法（搜狗）", stockCoverImeDisabled() ? "已停用" : "未停用");
+        String report = Diagnostics.report(env, scope(), REQUIRED_SCOPE, prefs().getAll());
+        TextView text = new TextView(this);
+        text.setText(report);
+        text.setTextIsSelectable(true);
+        text.setTextSize(12);
+        text.setTextColor(ui.title);
+        text.setPadding(ui.dp(20), ui.dp(8), ui.dp(20), ui.dp(8));
+        ScrollView scrollView = new ScrollView(this);
+        scrollView.addView(text);
+        new AlertDialog.Builder(this, ui.dark ? android.R.style.Theme_DeviceDefault_Dialog_Alert
+                : android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
+                .setTitle("诊断信息")
+                .setView(scrollView)
+                .setNegativeButton("关闭", null)
+                .setNeutralButton("分享", (d, w) -> {
+                    Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain")
+                            .putExtra(Intent.EXTRA_SUBJECT, "MixFlip2Pill 诊断信息").putExtra(Intent.EXTRA_TEXT, report);
+                    try {
+                        startActivity(Intent.createChooser(send, "分享诊断信息"));
+                    } catch (RuntimeException e) {
+                        toast("没有可以分享的应用");
+                    }
+                })
+                .setPositiveButton("复制", (d, w) -> {
+                    android.content.ClipboardManager cm = getSystemService(android.content.ClipboardManager.class);
+                    cm.setPrimaryClip(android.content.ClipData.newPlainText("MixFlip2Pill 诊断信息", report));
+                    toast("已复制");
+                })
+                .show();
+    }
+
+    private static String systemProperty(String key) {
+        try {
+            Object v = Class.forName("android.os.SystemProperties").getMethod("get", String.class).invoke(null, key);
+            return v == null || v.toString().isEmpty() ? "?" : v.toString();
+        } catch (ReflectiveOperationException e) {
+            return "?";
+        }
     }
 
     private void openContinuitySettings() {

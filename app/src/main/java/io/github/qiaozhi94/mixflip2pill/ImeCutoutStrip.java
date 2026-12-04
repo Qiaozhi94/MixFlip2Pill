@@ -39,6 +39,7 @@ final class ImeCutoutStrip {
     private volatile String cachedPkg = "";
     private volatile int cachedAppId = -1;
     private volatile boolean reportedFailure;
+    private volatile int lastLoggedUid = -1;
 
     ImeCutoutStrip(XposedInterface x, BooleanSupplier avoidLens, BooleanSupplier fillBand) {
         this.x = x;
@@ -73,6 +74,11 @@ final class ImeCutoutStrip {
                 if (!ime) return r;
                 Object out = copy.newInstance(r);
                 displayCutout.set(out, null);
+                // 调用很频繁，只在换了输入法进程时记一行
+                if (uid != lastLoggedUid) {
+                    lastLoggedUid = uid;
+                    Verbose.log(TAG, "display info without cutout for ime uid " + uid);
+                }
                 return out;
             } catch (Throwable t) {
                 reportOnce(t);

@@ -80,6 +80,10 @@ final class Features {
     static final String DESKTOP_FIVE_ROWS = "feature.desktopFiveRows";
     static final boolean DESKTOP_FIVE_ROWS_DEFAULT = false;
 
+    /** 详细日志：各功能在关键判断处多打日志（见 {@link Verbose}），排查问题时用，默认关。 */
+    static final String VERBOSE_LOG = "feature.verboseLog";
+    static final boolean VERBOSE_LOG_DEFAULT = false;
+
     /** 长按药丸打开本模块设置（见 {@link PillTouch}）。 */
     static final String PILL_LONG_PRESS = "feature.pillLongPress";
     static final boolean PILL_LONG_PRESS_DEFAULT = true;
@@ -209,6 +213,10 @@ final class Features {
 
     static boolean pillLongPress(SharedPreferences p) {
         return p == null ? PILL_LONG_PRESS_DEFAULT : p.getBoolean(PILL_LONG_PRESS, PILL_LONG_PRESS_DEFAULT);
+    }
+
+    static boolean verboseLog(SharedPreferences p) {
+        return p == null ? VERBOSE_LOG_DEFAULT : p.getBoolean(VERBOSE_LOG, VERBOSE_LOG_DEFAULT);
     }
 
     static boolean coverImeKeep(SharedPreferences p) {

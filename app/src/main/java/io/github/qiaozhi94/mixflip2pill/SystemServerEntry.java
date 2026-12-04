@@ -235,6 +235,7 @@ public final class SystemServerEntry extends XposedModule {
         imeFillBand = Features.imeFillBand(prefs);
         imeKeep = Features.coverImeKeep(prefs);
         pocketGuard = Features.foldPocketGuard(prefs);
+        Verbose.update(prefs);
         imePortraitDpi = Features.imePortraitDpi(prefs);
         imeBandDpi = Features.imeBandDpi(prefs);
         imeBandAreaTop = Features.imeBandAreaTop(prefs);

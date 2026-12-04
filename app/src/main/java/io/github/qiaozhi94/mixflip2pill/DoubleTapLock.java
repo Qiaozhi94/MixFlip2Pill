@@ -76,6 +76,7 @@ final class DoubleTapLock {
                 boolean tap = downOnEmpty
                         && Math.abs(ev.getRawX() - downX) <= slop && Math.abs(ev.getRawY() - downY) <= slop
                         && ev.getEventTime() - downTime <= ViewConfiguration.getTapTimeout() * 3L;
+                Verbose.log(TAG, "up: emptyDown=" + downOnEmpty + " tap=" + tap);
                 if (!tap) {
                     lastTapUp = 0;
                     return;

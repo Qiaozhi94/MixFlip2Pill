@@ -30,6 +30,7 @@ public final class FlipHomeEntry extends XposedModule {
     private DesktopFiveRows fiveRows;
     // 远程配置只持有监听器的弱引用
     private final SharedPreferences.OnSharedPreferenceChangeListener prefsListener = (sp, key) -> {
+        Verbose.update(sp);
         if (pinnedCard != null) pinnedCard.refreshAll();
         if (labels != null) labels.refreshAll();
         if (fiveRows != null) fiveRows.refreshAll();
@@ -43,6 +44,7 @@ public final class FlipHomeEntry extends XposedModule {
         hooked = true;
         try {
             prefs = getRemotePreferences(PillConfig.GROUP);
+            Verbose.update(prefs);
         } catch (Throwable t) {
             Log.w(TAG, "remote preferences unavailable, using defaults", t);
         }

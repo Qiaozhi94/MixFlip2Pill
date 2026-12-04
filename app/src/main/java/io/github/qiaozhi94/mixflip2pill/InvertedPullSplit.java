@@ -35,6 +35,7 @@ final class InvertedPullSplit {
                 // 按镜头列在右算出 (宽度右半起点, 宽度)，再把右端换成屏幕右边
                 Object asIfRight = chain.proceed(new Object[]{0f, width, false});
                 Object lo = asIfRight.getClass().getMethod("getFirst").invoke(asIfRight);
+                Verbose.log(TAG, "inverted pull split: control center from x " + lo + " to " + (start + width));
                 return asIfRight.getClass().getConstructor(Object.class, Object.class)
                         .newInstance(lo, start + width);
             });

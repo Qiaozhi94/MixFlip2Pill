@@ -26,6 +26,8 @@ final class ShadeTopTrim {
     /** 调试用：setprop debug.mf2p.shade_trim <px> 在线改减掉的高度，下次展开生效。 */
     private static final String TRIM_PROP = "debug.mf2p.shade_trim";
 
+    private static volatile float lastLogged = -1f;
+
     private ShadeTopTrim() {}
 
     static void install(XposedInterface x, ClassLoader cl, BooleanSupplier enabled) {
@@ -39,7 +41,13 @@ final class ShadeTopTrim {
                 if (!enabled.getAsBoolean()) return height;
                 Context ctx = (Context) contextField.get(chain.getThisObject());
                 if (!isCover(ctx)) return height;
-                return trimmed(height, trimPx());
+                float out = trimmed(height, trimPx());
+                // 调用很频繁，只在结果变化时记一行
+                if (out != lastLogged) {
+                    lastLogged = out;
+                    Verbose.log(TAG, "shade header " + height + " -> " + out);
+                }
+                return out;
             });
             Log.i(TAG, "shade top trim hook installed");
         } catch (Throwable t) {

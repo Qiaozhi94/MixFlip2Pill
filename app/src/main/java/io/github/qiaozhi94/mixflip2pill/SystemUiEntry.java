@@ -36,6 +36,7 @@ public final class SystemUiEntry extends XposedModule {
         fullscreen = Features.coverFullscreen(sp);
         pullZones = Features.pullDownZones(sp);
         shadeTrim = Features.shadeTopTrim(sp);
+        Verbose.update(sp);
         mask.refresh();
     };
 
@@ -57,6 +58,7 @@ public final class SystemUiEntry extends XposedModule {
             fullscreen = Features.coverFullscreen(prefs);
             pullZones = Features.pullDownZones(prefs);
             shadeTrim = Features.shadeTopTrim(prefs);
+            Verbose.update(prefs);
             prefs.registerOnSharedPreferenceChangeListener(prefsListener);
         }
         NotificationDirectOpen.install(this, param.getClassLoader(), () -> directOpen);
