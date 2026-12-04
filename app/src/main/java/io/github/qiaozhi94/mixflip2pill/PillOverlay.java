@@ -54,6 +54,7 @@ final class PillOverlay {
     /** 前台页面（system_server 报来的组件名）；在名单里且开关打开时隐藏药丸。 */
     private String topActivity = "";
     private boolean hideForLensAware = Features.HIDE_FOR_LENS_AWARE_APPS_DEFAULT;
+    private volatile boolean pillLongPress = Features.PILL_LONG_PRESS_DEFAULT;
     private final android.content.BroadcastReceiver topReceiver = new android.content.BroadcastReceiver() {
         @Override public void onReceive(Context c, android.content.Intent intent) {
             String next = intent.getStringExtra(TopActivityReporter.EXTRA_COMPONENT);
@@ -155,11 +156,13 @@ final class PillOverlay {
             cameraHide = Features.cameraHidePill(prefs);
             hideForLensAware = Features.hideForLensAwareApps(prefs);
             burnInShift = Features.burnInShift(prefs);
+            pillLongPress = Features.pillLongPress(prefs);
         } catch (RuntimeException e) {
             Log.e(TAG, "read config failed", e);
             config = PillConfig.DEFAULT;
         }
         if (view != null) {
+            view.requestLayout();  // 重新上报可触摸区域
             if (config.wallpaper == PillConfig.Wallpaper.AUTO) sampler.start(view, windowRect(attachedRotation));
             else sampler.stop();
         }
@@ -240,8 +243,9 @@ final class PillOverlay {
                 CoverGeometry.WINDOW_RIGHT - CoverGeometry.WINDOW_LEFT,
                 CoverGeometry.WINDOW_BOTTOM - CoverGeometry.WINDOW_TOP,
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                // 可触摸，但可触摸区域只有药丸线那一圈（PillTouch），其余穿透
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-                        | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+                        | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
                         | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
                 PixelFormat.TRANSLUCENT);
         p.gravity = Gravity.TOP | Gravity.LEFT;
@@ -257,6 +261,8 @@ final class PillOverlay {
 
         PillView next = new PillView(windowContext);
         next.setInverted(rotation == Surface.ROTATION_180);
+        int coverId = cover.getDisplayId();
+        PillTouch.attach(next, rotation == Surface.ROTATION_180, () -> pillLongPress, () -> openSettings(coverId));
         next.setConfig(config, lightWallpaper());
         if (latest != null) next.setData(latest);
         if (config.wallpaper == PillConfig.Wallpaper.AUTO) {
@@ -271,6 +277,20 @@ final class PillOverlay {
         attachedDisplayId = cover.getDisplayId();
         attachedRotation = rotation;
         Log.i(TAG, "attached to display " + attachedDisplayId);
+    }
+
+    /** 在外屏打开本模块设置页。 */
+    private void openSettings(int displayId) {
+        try {
+            android.content.Intent i = new android.content.Intent()
+                    .setClassName("io.github.qiaozhi94.mixflip2pill", "io.github.qiaozhi94.mixflip2pill.MainActivity")
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+            android.app.ActivityOptions o = android.app.ActivityOptions.makeBasic().setLaunchDisplayId(displayId);
+            appContext.startActivity(i, o.toBundle());
+            Log.i(TAG, "pill long-pressed, opening settings");
+        } catch (RuntimeException e) {
+            Log.e(TAG, "open settings failed", e);
+        }
     }
 
     /** 药丸窗口在屏幕上的位置：正握在右下，倒置（镜头转到左上）在左上。大小相同。 */

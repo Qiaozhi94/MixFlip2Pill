@@ -379,7 +379,8 @@ public final class MainActivity extends Activity {
         page.addView(ui.section("药丸"));
         LinearLayout g = ui.group();
         g.addView(ui.row(Icons.Kind.PILL, "药丸与文字", pillSummary(c), null, ui.pillButton("前往", v -> open(1, true))));
-        g.addView(ui.row(Icons.Kind.SPARKLE, "单击 / 长按药丸动作", "无（仅展示状态）", B4, ui.pillButton("选择", null)));
+        g.addView(ui.row(Icons.Kind.SPARKLE, "长按药丸打开设置", "在外屏长按药丸线条处打开本设置页；其余位置的触摸照常穿透", null,
+                featureToggle(Features.PILL_LONG_PRESS, Features.PILL_LONG_PRESS_DEFAULT)));
         g.addView(ui.row(Icons.Kind.ROTATE, "防烧屏微移", "药丸整体每 3 分钟移动 1 px，在 3 × 3 的范围里循环", null,
                 featureToggle(Features.BURN_IN_SHIFT, Features.BURN_IN_SHIFT_DEFAULT)));
         ui.finishGroup(g);

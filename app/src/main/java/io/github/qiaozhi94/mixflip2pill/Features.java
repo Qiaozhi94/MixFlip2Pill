@@ -80,6 +80,10 @@ final class Features {
     static final String DESKTOP_FIVE_ROWS = "feature.desktopFiveRows";
     static final boolean DESKTOP_FIVE_ROWS_DEFAULT = false;
 
+    /** 长按药丸打开本模块设置（见 {@link PillTouch}）。 */
+    static final String PILL_LONG_PRESS = "feature.pillLongPress";
+    static final boolean PILL_LONG_PRESS_DEFAULT = true;
+
     /** 外屏卡片固定常用应用（见 {@link PinnedAppsCard}）：开关 + 逗号分隔的包名，最多 4 个。 */
     static final String PINNED_APPS_CARD = "feature.pinnedAppsCard";
     static final boolean PINNED_APPS_CARD_DEFAULT = true;
@@ -201,6 +205,10 @@ final class Features {
 
     static boolean desktopFiveRows(SharedPreferences p) {
         return p == null ? DESKTOP_FIVE_ROWS_DEFAULT : p.getBoolean(DESKTOP_FIVE_ROWS, DESKTOP_FIVE_ROWS_DEFAULT);
+    }
+
+    static boolean pillLongPress(SharedPreferences p) {
+        return p == null ? PILL_LONG_PRESS_DEFAULT : p.getBoolean(PILL_LONG_PRESS, PILL_LONG_PRESS_DEFAULT);
     }
 
     static boolean coverImeKeep(SharedPreferences p) {
