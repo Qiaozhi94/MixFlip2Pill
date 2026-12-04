@@ -12,7 +12,7 @@ import java.lang.reflect.Method;
 /**
  * 外屏桌面（com.miui.fliphome）入口：下拉分区、双击空白处锁屏（{@link DoubleTapLock}）、
  * 卡片固定常用应用（{@link PinnedAppsCard}）、隐藏桌面应用名称（{@link DesktopLabels}）、
- * 可添加任意应用（{@link LauncherAppsUnlock}）。
+ * 可添加任意应用（{@link LauncherAppsUnlock}）、一屏五排（{@link DesktopFiveRows}）。
  *
  * <p>系统本来就把外屏下拉分好了区：左侧 1/3 通知栏，右侧 2/3 控制中心。但右上角的原生卡片窗口
  * 用输入监听（{@code WatchOverlayWindow.onInputMonitorEvent}）把「按在卡片顶部状态栏条里」的手势抢走，
@@ -27,10 +27,12 @@ public final class FlipHomeEntry extends XposedModule {
     private PinnedAppsCard pinnedCard;
     private DesktopLabels labels;
     private LauncherAppsUnlock appsUnlock;
+    private DesktopFiveRows fiveRows;
     // 远程配置只持有监听器的弱引用
     private final SharedPreferences.OnSharedPreferenceChangeListener prefsListener = (sp, key) -> {
         if (pinnedCard != null) pinnedCard.refreshAll();
         if (labels != null) labels.refreshAll();
+        if (fiveRows != null) fiveRows.refreshAll();
         if (appsUnlock != null && Features.LAUNCHER_ALL_APPS.equals(key)) appsUnlock.reloadApps();
     };
 
@@ -55,6 +57,7 @@ public final class FlipHomeEntry extends XposedModule {
         DoubleTapLock.install(this, param.getClassLoader(), () -> Features.doubleTapLock(prefs));
         pinnedCard = PinnedAppsCard.install(this, param.getClassLoader(), () -> Features.pinnedApps(prefs));
         labels = DesktopLabels.install(this, param.getClassLoader(), () -> Features.hideDesktopLabels(prefs));
+        fiveRows = DesktopFiveRows.install(this, param.getClassLoader(), () -> Features.desktopFiveRows(prefs));
         appsUnlock = LauncherAppsUnlock.install(this, param.getClassLoader(), () -> Features.launcherAllApps(prefs));
         if (prefs != null) prefs.registerOnSharedPreferenceChangeListener(prefsListener);
     }

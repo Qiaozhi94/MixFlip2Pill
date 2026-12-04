@@ -76,6 +76,10 @@ final class Features {
     static final String LAUNCHER_ALL_APPS = "feature.launcherAllApps";
     static final boolean LAUNCHER_ALL_APPS_DEFAULT = false;
 
+    /** 外屏桌面一屏正好五排图标（见 {@link DesktopFiveRows}），默认关。 */
+    static final String DESKTOP_FIVE_ROWS = "feature.desktopFiveRows";
+    static final boolean DESKTOP_FIVE_ROWS_DEFAULT = false;
+
     /** 外屏卡片固定常用应用（见 {@link PinnedAppsCard}）：开关 + 逗号分隔的包名，最多 4 个。 */
     static final String PINNED_APPS_CARD = "feature.pinnedAppsCard";
     static final boolean PINNED_APPS_CARD_DEFAULT = true;
@@ -98,7 +102,8 @@ final class Features {
     static final java.util.List<String> SYSTEM_KEYS = java.util.List.of(
             ALLOW_ALL_COVER_APPS, DIRECT_OPEN_NOTIFICATIONS, COVER_FULLSCREEN, COVER_TOP_GAP,
             IME_AVOID_LENS, IME_FILL_BAND, COVER_IME_KEEP, LETTERBOX_APP_COLOR, PULL_DOWN_ZONES, SHADE_TOP_TRIM,
-            DOUBLE_TAP_LOCK, FOLD_POCKET_GUARD, HIDE_DESKTOP_LABELS, LAUNCHER_ALL_APPS);
+            DOUBLE_TAP_LOCK, FOLD_POCKET_GUARD, HIDE_DESKTOP_LABELS, LAUNCHER_ALL_APPS,
+            DESKTOP_FIVE_ROWS);
 
     /** 系统自带的外屏输入法（合上时 HyperOS 会强制切回它）。 */
     static final String STOCK_COVER_IME_PACKAGE = "com.sohu.inputmethod.sogou.xiaomi";
@@ -192,6 +197,10 @@ final class Features {
 
     static boolean launcherAllApps(SharedPreferences p) {
         return p == null ? LAUNCHER_ALL_APPS_DEFAULT : p.getBoolean(LAUNCHER_ALL_APPS, LAUNCHER_ALL_APPS_DEFAULT);
+    }
+
+    static boolean desktopFiveRows(SharedPreferences p) {
+        return p == null ? DESKTOP_FIVE_ROWS_DEFAULT : p.getBoolean(DESKTOP_FIVE_ROWS, DESKTOP_FIVE_ROWS_DEFAULT);
     }
 
     static boolean coverImeKeep(SharedPreferences p) {

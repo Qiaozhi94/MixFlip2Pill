@@ -394,7 +394,8 @@ public final class MainActivity extends Activity {
                 featureToggle(Features.LAUNCHER_ALL_APPS, Features.LAUNCHER_ALL_APPS_DEFAULT)));
         g.addView(ui.row(Icons.Kind.LOCK, "外屏空白处双击锁屏", "在外屏桌面空白处双击，立即息屏锁屏；图标、文件夹、卡片上的双击不受影响", null,
                 featureToggle(Features.DOUBLE_TAP_LOCK, Features.DOUBLE_TAP_LOCK_DEFAULT)));
-        g.addView(ui.row(Icons.Kind.GRID, "桌面图标五排", "外屏桌面采用五排对称图标", B4, ui.toggle(false)));
+        g.addView(ui.row(Icons.Kind.GRID, "桌面图标五排", "外屏桌面一屏正好五排、上下留白相等，图标略缩小", null,
+                featureToggle(Features.DESKTOP_FIVE_ROWS, Features.DESKTOP_FIVE_ROWS_DEFAULT)));
         ui.finishGroup(g);
         page.addView(g);
 
