@@ -56,6 +56,10 @@ final class Features {
     static final String PULL_DOWN_ZONES = "feature.pullDownZones";
     static final boolean PULL_DOWN_ZONES_DEFAULT = true;
 
+    /** 去掉外屏通知栏、控制中心顶部留白（见 {@link ShadeTopTrim}）。 */
+    static final String SHADE_TOP_TRIM = "feature.shadeTopTrim";
+    static final boolean SHADE_TOP_TRIM_DEFAULT = true;
+
     private Features() {}
 
     static boolean allowAllCoverApps(SharedPreferences p) {
@@ -102,6 +106,10 @@ final class Features {
 
     static boolean pullDownZones(SharedPreferences p) {
         return p == null ? PULL_DOWN_ZONES_DEFAULT : p.getBoolean(PULL_DOWN_ZONES, PULL_DOWN_ZONES_DEFAULT);
+    }
+
+    static boolean shadeTopTrim(SharedPreferences p) {
+        return p == null ? SHADE_TOP_TRIM_DEFAULT : p.getBoolean(SHADE_TOP_TRIM, SHADE_TOP_TRIM_DEFAULT);
     }
 
     static boolean coverImeKeep(SharedPreferences p) {
