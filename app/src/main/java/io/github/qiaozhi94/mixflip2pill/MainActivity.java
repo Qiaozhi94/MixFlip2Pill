@@ -390,7 +390,8 @@ public final class MainActivity extends Activity {
         g.addView(ui.row(Icons.Kind.CARD, "卡片高度", "填满 545 · 方形 356；只改高度，不动卡片内容", B2, ui.pillButton("选择", null)));
         g.addView(ui.row(Icons.Kind.GRID, "隐藏桌面应用名称", "外屏桌面只显示图标，图标位置不变", null,
                 featureToggle(Features.HIDE_DESKTOP_LABELS, Features.HIDE_DESKTOP_LABELS_DEFAULT)));
-        g.addView(ui.row(Icons.Kind.LAYERS, "解锁外屏桌面全部应用", "解除外屏桌面编辑页白名单 / 黑名单过滤，支持添加任意应用及双开应用", B4, ui.toggle(false)));
+        g.addView(ui.row(Icons.Kind.LAYERS, "解锁外屏桌面全部应用", "外屏桌面编辑页可添加系统挡掉的应用（如联系人、文件、Google、AI 扫描）", null,
+                featureToggle(Features.LAUNCHER_ALL_APPS, Features.LAUNCHER_ALL_APPS_DEFAULT)));
         g.addView(ui.row(Icons.Kind.LOCK, "外屏空白处双击锁屏", "在外屏桌面空白处双击，立即息屏锁屏；图标、文件夹、卡片上的双击不受影响", null,
                 featureToggle(Features.DOUBLE_TAP_LOCK, Features.DOUBLE_TAP_LOCK_DEFAULT)));
         g.addView(ui.row(Icons.Kind.GRID, "桌面图标五排", "外屏桌面采用五排对称图标", B4, ui.toggle(false)));
