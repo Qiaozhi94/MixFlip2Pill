@@ -460,7 +460,14 @@ public final class MainActivity extends Activity {
                 featureToggle(Features.IME_AVOID_LENS, Features.IME_AVOID_LENS_DEFAULT)));
         g.addView(ui.row(Icons.Kind.ROTATE, "倒置时铺满镜头下方", "倒置握持时键盘铺满镜头下方 1208 × 664 的横向区域", null,
                 featureToggle(Features.IME_FILL_BAND, Features.IME_FILL_BAND_DEFAULT)));
-        g.addView(ui.row(Icons.Kind.KEYBOARD, "外屏键盘参数微调", "缩放 · 高度 · 镜头避让（目前按谷歌键盘实测值固定）", B2, ui.pillButton("选择", null)));
+        g.addView(imeSegment("正握按键大小", "键盘在镜头左侧时的按键大小", Features.IME_PORTRAIT_DPI,
+                Features.IME_PORTRAIT_DPIS, CoverImeArea.PORTRAIT_DPI));
+        g.addView(imeSegment("倒置按键大小", "键盘铺在镜头下方时的按键大小", Features.IME_BAND_DPI,
+                Features.IME_BAND_DPIS, CoverImeArea.BAND_DPI));
+        g.addView(segmentRow(Icons.Kind.KEYBOARD, "倒置键盘高度", "标准即顶边贴住镜头下沿，再高会压到镜头；转屏或开合后生效",
+                new String[]{"标准", "矮一点", "再矮些"}, indexOf(Features.IME_BAND_AREA_TOPS,
+                        prefs().getInt(Features.IME_BAND_AREA_TOP, CoverImeArea.BAND_AREA_TOP)),
+                i -> prefs().edit().putInt(Features.IME_BAND_AREA_TOP, Features.IME_BAND_AREA_TOPS[i]).apply()));
         g.addView(ui.row(Icons.Kind.CARD, "键盘与卡片", "正握时键盘在镜头左侧、不碰卡片；倒置时键盘盖在卡片上方并接收触摸，无需单独隐藏", null, null));
         g.addView(ui.row(Icons.Kind.KEYBOARD, "第三方输入法适配", "合上时不再强制切回系统搜狗，外屏继续用你选的输入法（如谷歌键盘）", null,
                 featureToggle(Features.COVER_IME_KEEP, Features.COVER_IME_KEEP_DEFAULT)));
@@ -559,6 +566,18 @@ public final class MainActivity extends Activity {
         render();
     }
 
+    private View imeSegment(String title, String desc, String key, int[] values, int def) {
+        return segmentRow(Icons.Kind.KEYBOARD, title, desc + "；转屏或开合后生效",
+                new String[]{"较小", "标准", "较大"}, indexOf(values, prefs().getInt(key, def)),
+                i -> prefs().edit().putInt(key, values[i]).apply());
+    }
+
+    /** 找不到时返回 1（标准）。 */
+    private static int indexOf(int[] values, int v) {
+        for (int i = 0; i < values.length; i++) if (values[i] == v) return i;
+        return 1;
+    }
+
     // ---------------------------------------------------------------- 恢复与卸载
 
     /** 系统自带的外屏输入法被停用了（停用后合上时外屏会没有键盘）。查不到时按未停用处理。 */
@@ -636,6 +655,17 @@ public final class MainActivity extends Activity {
                     toast("已复制");
                 })
                 .show();
+    }
+
+    /** 只清药丸自己的设置（内容、颜色、字号、壁纸深浅），功能开关和键盘微调保留。 */
+    private void resetPill() {
+        SharedPreferences p = prefs();
+        SharedPreferences.Editor e = p.edit();
+        for (String key : p.getAll().keySet()) if (!Features.isFeatureKey(key)) e.remove(key);
+        e.apply();
+        previewLight = null;
+        toast("已恢复药丸默认");
+        render();
     }
 
     private void confirm(String title, String message, Runnable onOk) {
@@ -727,7 +757,7 @@ public final class MainActivity extends Activity {
                     previewLight = i == 0 ? null : i == 2;
                 }));
         g.addView(ui.row(Icons.Kind.RESTORE, "恢复药丸默认", "内容、颜色、字号、壁纸深浅全部回到默认", null,
-                ui.pillButton("恢复", v -> confirm("恢复药丸默认？", "当前的药丸设置会被清除。", this::resetAll))));
+                ui.pillButton("恢复", v -> confirm("恢复药丸默认？", "当前的药丸设置会被清除，功能开关和键盘微调不变。", this::resetPill))));
         ui.finishGroup(g);
         page.addView(g);
     }

@@ -30,6 +30,9 @@ public final class SystemServerEntry extends XposedModule {
     private volatile boolean imeAvoidLens = Features.IME_AVOID_LENS_DEFAULT;
     private volatile boolean imeFillBand = Features.IME_FILL_BAND_DEFAULT;
     private volatile boolean imeKeep = Features.COVER_IME_KEEP_DEFAULT;
+    private volatile int imePortraitDpi = CoverImeArea.PORTRAIT_DPI;
+    private volatile int imeBandDpi = CoverImeArea.BAND_DPI;
+    private volatile int imeBandAreaTop = CoverImeArea.BAND_AREA_TOP;
     private SharedPreferences prefs;
     // 远程配置只持有监听器的弱引用
     private final SharedPreferences.OnSharedPreferenceChangeListener prefsListener = (sp, key) -> reload();
@@ -85,9 +88,15 @@ public final class SystemServerEntry extends XposedModule {
             log(Log.ERROR, TAG, "cover fullscreen hooks failed", t);
         }
         try {
-            new CoverImeArea(this, () -> imeAvoidLens, () -> imeFillBand).install(loader);
+            new CoverImeArea(this, () -> imeAvoidLens, () -> imeFillBand,
+                    () -> imePortraitDpi, () -> imeBandDpi, () -> imeBandAreaTop).install(loader);
         } catch (Throwable t) {
             log(Log.ERROR, TAG, "cover ime area hook failed", t);
+        }
+        try {
+            new ImeCutoutStrip(this, () -> imeAvoidLens, () -> imeFillBand).install(loader);
+        } catch (Throwable t) {
+            log(Log.ERROR, TAG, "ime cutout strip hook failed", t);
         }
         new CoverImeKeep(this, () -> imeKeep).install(loader);
         new TopActivityReporter(this).install(loader);
@@ -219,12 +228,16 @@ public final class SystemServerEntry extends XposedModule {
         imeAvoidLens = Features.imeAvoidLens(prefs);
         imeFillBand = Features.imeFillBand(prefs);
         imeKeep = Features.coverImeKeep(prefs);
+        imePortraitDpi = Features.imePortraitDpi(prefs);
+        imeBandDpi = Features.imeBandDpi(prefs);
+        imeBandAreaTop = Features.imeBandAreaTop(prefs);
         boolean lb = Features.letterboxAppColor(prefs);
         if (lb != letterboxAppColor || !letterboxApplied) {
             letterboxAppColor = lb;
             applyLetterbox();
         }
         log(Log.INFO, TAG, "allowAllCoverApps=" + allowAll + " coverFullscreen=" + fullscreen + " coverTopGap=" + topGap
-                + " imeAvoidLens=" + imeAvoidLens + " imeFillBand=" + imeFillBand + " imeKeep=" + imeKeep);
+                + " imeAvoidLens=" + imeAvoidLens + " imeFillBand=" + imeFillBand + " imeKeep=" + imeKeep
+                + " ime=" + imePortraitDpi + "/" + imeBandDpi + "/" + imeBandAreaTop);
     }
 }

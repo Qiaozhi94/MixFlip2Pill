@@ -7,6 +7,7 @@ import io.github.libxposed.api.XposedInterface;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.function.BooleanSupplier;
+import java.util.function.IntSupplier;
 
 /**
  * 外屏输入法区域（system_server）：改写输入法容器 {@code ImeContainer} 解析出的配置。
@@ -52,6 +53,10 @@ final class CoverImeArea {
     private final XposedInterface x;
     private final BooleanSupplier avoidLens;
     private final BooleanSupplier fillBand;
+    /** 设置页的键盘微调（见 {@link Features#IME_PORTRAIT_DPI} 等），下次转屏或开合时生效。 */
+    private final IntSupplier portraitDpi;
+    private final IntSupplier bandDpi;
+    private final IntSupplier bandAreaTop;
 
     private Class<?> imeContainer;
     private Field windowConfiguration;
@@ -79,7 +84,11 @@ final class CoverImeArea {
     private volatile int activeDpi;
     private volatile int activeOrientation;
 
-    CoverImeArea(XposedInterface x, BooleanSupplier avoidLens, BooleanSupplier fillBand) {
+    CoverImeArea(XposedInterface x, BooleanSupplier avoidLens, BooleanSupplier fillBand,
+                 IntSupplier portraitDpi, IntSupplier bandDpi, IntSupplier bandAreaTop) {
+        this.portraitDpi = portraitDpi;
+        this.bandDpi = bandDpi;
+        this.bandAreaTop = bandAreaTop;
         this.x = x;
         this.avoidLens = avoidLens;
         this.fillBand = fillBand;
@@ -235,7 +244,7 @@ final class CoverImeArea {
     }
 
     /** 当前默认输入法的包名；取不到时返回空串。 */
-    private static String defaultImePackage() {
+    static String defaultImePackage() {
         try {
             Class<?> at = Class.forName("android.app.ActivityThread");
             Object thread = at.getMethod("currentActivityThread").invoke(null);
@@ -275,10 +284,10 @@ final class CoverImeArea {
         int dpi;
         if (rotation == 0 && avoidLens.getAsBoolean()) {
             area = new Rect(0, 0, PORTRAIT_WIDTH, CoverGeometry.HEIGHT);
-            dpi = PORTRAIT_DPI;
+            dpi = portraitDpi.getAsInt();
         } else if (rotation == 2 && fillBand.getAsBoolean()) {
-            area = new Rect(0, BAND_AREA_TOP, CoverGeometry.WIDTH, CoverGeometry.HEIGHT);
-            dpi = BAND_DPI;
+            area = new Rect(0, bandAreaTop.getAsInt(), CoverGeometry.WIDTH, CoverGeometry.HEIGHT);
+            dpi = bandDpi.getAsInt();
             String tuning = systemProperty(BAND_TUNING_PROP);
             // 横向排版时谷歌键盘被压扁；按竖屏排版，键盘比例正常
             Integer orientation = Configuration.ORIENTATION_PORTRAIT;

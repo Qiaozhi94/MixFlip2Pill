@@ -60,6 +60,16 @@ final class Features {
     static final String SHADE_TOP_TRIM = "feature.shadeTopTrim";
     static final boolean SHADE_TOP_TRIM_DEFAULT = true;
 
+    /** 外屏键盘微调：正握按键大小（密度，越大按键越大），选项依次为较小 / 标准 / 较大。 */
+    static final String IME_PORTRAIT_DPI = "ime.portraitDpi";
+    static final int[] IME_PORTRAIT_DPIS = {300, CoverImeArea.PORTRAIT_DPI, 380};
+    /** 外屏键盘微调：倒置按键大小。 */
+    static final String IME_BAND_DPI = "ime.bandDpi";
+    static final int[] IME_BAND_DPIS = {340, CoverImeArea.BAND_DPI, 420};
+    /** 外屏键盘微调：倒置键盘高度，按输入法区域顶边取值；标准即键盘顶边贴镜头下沿，再高会压到镜头。 */
+    static final String IME_BAND_AREA_TOP = "ime.bandAreaTop";
+    static final int[] IME_BAND_AREA_TOPS = {CoverImeArea.BAND_AREA_TOP, 600, 700};
+
     /**
      * 改变系统行为的开关（「恢复系统默认」一次全部关掉）。只影响药丸自身显示的开关不在其中。
      * 这些改动都只在内存里，关掉即时生效，不留下任何持久的系统设置。
@@ -121,6 +131,23 @@ final class Features {
 
     static boolean shadeTopTrim(SharedPreferences p) {
         return p == null ? SHADE_TOP_TRIM_DEFAULT : p.getBoolean(SHADE_TOP_TRIM, SHADE_TOP_TRIM_DEFAULT);
+    }
+
+    static int imePortraitDpi(SharedPreferences p) {
+        return p == null ? CoverImeArea.PORTRAIT_DPI : p.getInt(IME_PORTRAIT_DPI, CoverImeArea.PORTRAIT_DPI);
+    }
+
+    static int imeBandDpi(SharedPreferences p) {
+        return p == null ? CoverImeArea.BAND_DPI : p.getInt(IME_BAND_DPI, CoverImeArea.BAND_DPI);
+    }
+
+    static int imeBandAreaTop(SharedPreferences p) {
+        return p == null ? CoverImeArea.BAND_AREA_TOP : p.getInt(IME_BAND_AREA_TOP, CoverImeArea.BAND_AREA_TOP);
+    }
+
+    /** 功能开关和键盘微调的键（「恢复药丸默认」不清这些）。 */
+    static boolean isFeatureKey(String key) {
+        return key.startsWith("feature.") || key.startsWith("ime.");
     }
 
     static boolean coverImeKeep(SharedPreferences p) {
