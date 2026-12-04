@@ -97,6 +97,18 @@ public final class SystemUiEntry extends XposedModule {
         try {
             overlay = new PillOverlay(app, prefs);
             overlay.start();
+            // 外屏桌面识别到双击空白处后发来；只收持有 STATUS_BAR_SERVICE 的发送方（外屏桌面）
+            app.registerReceiver(new android.content.BroadcastReceiver() {
+                @Override public void onReceive(android.content.Context c, android.content.Intent i) {
+                    try {
+                        android.os.PowerManager pm = app.getSystemService(android.os.PowerManager.class);
+                        pm.getClass().getMethod("goToSleep", long.class).invoke(pm, android.os.SystemClock.uptimeMillis());
+                    } catch (Throwable t) {
+                        Log.e(TAG, "double-tap lock failed", t);
+                    }
+                }
+            }, new android.content.IntentFilter(DoubleTapLock.ACTION_LOCK), DoubleTapLock.PERMISSION, main,
+                    android.content.Context.RECEIVER_EXPORTED);
             // 开合时显示 0 在内外屏之间切换，状态栏遮罩跟着重新判断
             app.getSystemService(android.hardware.display.DisplayManager.class).registerDisplayListener(
                     new android.hardware.display.DisplayManager.DisplayListener() {
